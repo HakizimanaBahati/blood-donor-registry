@@ -35,8 +35,16 @@ class DomainSchemaTestRunner(DiscoverRunner):
     def _use_local_test_database() -> None:
         test_url = os.getenv("TEST_DATABASE_URL", "").strip()
         if not test_url:
-            return
+            raise RuntimeError(
+                "TEST_DATABASE_URL must point to the isolated local test cluster; "
+                "refusing to run tests against the configured database"
+            )
         test_config = dj_database_url.parse(test_url, conn_max_age=0)
+        if test_config.get("HOST") not in {"localhost", "127.0.0.1", "::1"}:
+            raise RuntimeError(
+                "TEST_DATABASE_URL must use a loopback host; refusing to run tests "
+                "against a hosted or remote database"
+            )
         test_config.setdefault("OPTIONS", {})
         settings.DATABASES["default"].update(test_config)
         connection = connections["default"]

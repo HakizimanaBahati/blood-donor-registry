@@ -3,8 +3,58 @@ import { translateForLocale } from "@/lib/i18n";
 import { acceptLanguage, getLocale } from "@/lib/i18n/locales";
 import { getAccessToken } from "@/lib/supabase";
 
-const configuredBase = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000";
-export const API_BASE_URL = configuredBase.replace(/\/+$/, "");
+const LOCAL_API_BASE_URL = "http://127.0.0.1:8000";
+const PRODUCTION_API_CONFIG_ERROR =
+  "The Django API base URL is not configured for this production build. Set NEXT_PUBLIC_API_BASE_URL to the HTTPS Render backend URL in the Vercel Production environment, then rebuild.";
+
+export interface ApiEnvironment {
+  apiBaseUrl?: string;
+  nodeEnv?: string;
+}
+
+function isLoopbackHost(hostname: string): boolean {
+  const normalized = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  return normalized === "localhost" || normalized === "::1" || normalized === "127.0.0.1";
+}
+
+export function resolveApiBaseUrl(environment: ApiEnvironment): string {
+  const configured = environment.apiBaseUrl?.trim();
+  const isProduction = environment.nodeEnv === "production";
+
+  if (!configured) {
+    if (isProduction) throw new Error(PRODUCTION_API_CONFIG_ERROR);
+    return LOCAL_API_BASE_URL;
+  }
+
+  const normalized = configured.replace(/\/+$/, "");
+  if (!isProduction) return normalized || LOCAL_API_BASE_URL;
+
+  let parsed: URL;
+  try {
+    parsed = new URL(normalized);
+  } catch {
+    throw new Error(PRODUCTION_API_CONFIG_ERROR);
+  }
+
+  if (
+    parsed.protocol !== "https:" ||
+    isLoopbackHost(parsed.hostname) ||
+    parsed.hostname.toLowerCase().startsWith("replace") ||
+    normalized.toUpperCase().includes("REPLACE") ||
+    normalized.includes("<")
+  ) {
+    throw new Error(PRODUCTION_API_CONFIG_ERROR);
+  }
+
+  return normalized;
+}
+
+// NEXT_PUBLIC_* values are inlined by Next.js at build time. Dynamic lookups such as
+// process.env[name] are not inlined, so keep this direct property access.
+export const API_BASE_URL = resolveApiBaseUrl({
+  apiBaseUrl: process.env.NEXT_PUBLIC_API_BASE_URL,
+  nodeEnv: process.env.NODE_ENV,
+});
 
 export function apiUrl(path: string): string {
   return `${API_BASE_URL}/${path.replace(/^\/+/, "")}`;

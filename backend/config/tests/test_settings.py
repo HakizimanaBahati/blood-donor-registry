@@ -19,7 +19,9 @@ from config.health import HealthView
 SETTINGS_FILE = Path(__file__).resolve().parents[1] / "settings.py"
 
 # Deliberately fake, non-secret values used only to identify which variable won.
-PRIMARY_URL = "postgresql://primary_user@primary.example.invalid:5432/primary_db"
+PRIMARY_URL = (
+    "postgresql://primary_user@primary.example.invalid:5432/primary_db?sslmode=require"
+)
 TEST_URL = "postgresql://test_user@test.example.invalid:5432/test_db"
 DUMMY_SECRET = "settings-fallback-test-placeholder"
 
@@ -30,6 +32,7 @@ TRUSTED_ORIGIN_ONE = "https://frontend-one.example.test"
 TRUSTED_ORIGIN_TWO = "https://frontend-two.example.test"
 EXPLICIT_HOST = "api.example.test"
 SECOND_HOST = "www.example.test"
+SUPABASE_URL = "https://project.example.supabase.co"
 
 _ENV_KEYS = (
     "DATABASE_URL",
@@ -39,6 +42,7 @@ _ENV_KEYS = (
     "DJANGO_ALLOWED_HOSTS",
     "CORS_ALLOWED_ORIGINS",
     "CSRF_TRUSTED_ORIGINS",
+    "SUPABASE_URL",
 )
 
 
@@ -69,9 +73,11 @@ def _production_settings(**overrides):
     """Load settings with the minimum values required for production mode."""
     values = {
         "DATABASE_URL": PRIMARY_URL,
-        "TEST_DATABASE_URL": TEST_URL,
         "DJANGO_DEBUG": "false",
         "DJANGO_SECRET_KEY": DUMMY_SECRET,
+        "DJANGO_ALLOWED_HOSTS": EXPLICIT_HOST,
+        "CORS_ALLOWED_ORIGINS": CORS_ORIGIN,
+        "SUPABASE_URL": SUPABASE_URL,
     }
     values.update(overrides)
     return _load_settings(**values)
@@ -106,12 +112,7 @@ class DatabaseUrlFallbackTests(SimpleTestCase):
             )
 
     def test_debug_false_with_database_url_uses_database_url(self):
-        loaded = _load_settings(
-            DATABASE_URL=PRIMARY_URL,
-            TEST_DATABASE_URL=TEST_URL,
-            DJANGO_DEBUG="false",
-            DJANGO_SECRET_KEY=DUMMY_SECRET,
-        )
+        loaded = _production_settings()
         self.assertEqual(loaded["DATABASE_URL"], PRIMARY_URL)
 
 
@@ -216,6 +217,54 @@ class SecuritySettingsTests(SimpleTestCase):
         )
         self.assertIsNone(rest_framework["UNAUTHENTICATED_USER"])
         self.assertEqual(loaded["JWT_ALGORITHMS"], ("HS256", "RS256", "ES256"))
+
+
+class ProductionConfigurationValidationTests(SimpleTestCase):
+    """Production mode must reject local-friendly configuration defaults."""
+
+    def test_explicit_production_configuration_is_accepted(self):
+        loaded = _production_settings()
+        self.assertEqual(loaded["ALLOWED_HOSTS"], [EXPLICIT_HOST])
+        self.assertEqual(loaded["CORS_ALLOWED_ORIGINS"], [CORS_ORIGIN])
+        self.assertEqual(loaded["SUPABASE_URL"], SUPABASE_URL)
+
+    def test_missing_allowed_hosts_is_rejected(self):
+        with self.assertRaisesRegex(RuntimeError, "DJANGO_ALLOWED_HOSTS"):
+            _production_settings(DJANGO_ALLOWED_HOSTS="")
+
+    def test_local_allowed_hosts_are_rejected(self):
+        with self.assertRaisesRegex(RuntimeError, "DJANGO_ALLOWED_HOSTS"):
+            _production_settings(DJANGO_ALLOWED_HOSTS="localhost,127.0.0.1")
+
+    def test_missing_cors_origins_is_rejected(self):
+        with self.assertRaisesRegex(RuntimeError, "CORS_ALLOWED_ORIGINS"):
+            _production_settings(CORS_ALLOWED_ORIGINS="")
+
+    def test_insecure_cors_origin_is_rejected(self):
+        with self.assertRaisesRegex(RuntimeError, "CORS origin"):
+            _production_settings(CORS_ALLOWED_ORIGINS="http://localhost:3000")
+
+    def test_wildcard_cors_is_rejected(self):
+        with self.assertRaisesRegex(RuntimeError, "CORS_ALLOWED_ORIGINS"):
+            _production_settings(CORS_ALLOWED_ORIGINS="*")
+
+    def test_database_url_without_tls_is_rejected(self):
+        with self.assertRaisesRegex(RuntimeError, "sslmode"):
+            _production_settings(
+                DATABASE_URL="postgresql://user@db.example.invalid:5432/postgres"
+            )
+
+    def test_test_database_url_is_rejected_in_production(self):
+        with self.assertRaisesRegex(RuntimeError, "TEST_DATABASE_URL"):
+            _production_settings(TEST_DATABASE_URL=TEST_URL)
+
+    def test_missing_supabase_url_is_rejected(self):
+        with self.assertRaisesRegex(RuntimeError, "SUPABASE_URL"):
+            _production_settings(SUPABASE_URL="")
+
+    def test_placeholder_supabase_url_is_rejected(self):
+        with self.assertRaisesRegex(RuntimeError, "SUPABASE_URL"):
+            _production_settings(SUPABASE_URL="https://example.supabase.co")
 
 
 class MiddlewareOrderTests(SimpleTestCase):

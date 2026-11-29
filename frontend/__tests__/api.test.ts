@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { apiRequest, apiUrl, ApiError, isIneligibleDonorError } from "@/lib/api";
+import {
+  apiRequest,
+  apiUrl,
+  ApiError,
+  isIneligibleDonorError,
+  resolveApiBaseUrl,
+} from "@/lib/api";
 
 describe("API client", () => {
   beforeEach(() => {
@@ -10,6 +16,46 @@ describe("API client", () => {
   it("builds a base URL without duplicate slashes", () => {
     expect(apiUrl("/api/donors/")).toBe("http://127.0.0.1:8000/api/donors/");
     expect(apiUrl("api/health")).toBe("http://127.0.0.1:8000/api/health");
+  });
+
+  describe("production API base URL validation", () => {
+    const renderUrl = "https://blood-donor-registry-pkel.onrender.com";
+
+    it("requires an explicit HTTPS URL in production", () => {
+      expect(() => resolveApiBaseUrl({ nodeEnv: "production" })).toThrow(
+        /NEXT_PUBLIC_API_BASE_URL/,
+      );
+      expect(() => resolveApiBaseUrl({ apiBaseUrl: " ", nodeEnv: "production" })).toThrow(
+        /NEXT_PUBLIC_API_BASE_URL/,
+      );
+    });
+
+    it("rejects insecure, loopback and placeholder production URLs", () => {
+      for (const apiBaseUrl of [
+        "http://127.0.0.1:8000",
+        "http://blood-donor-registry-pkel.onrender.com",
+        "https://localhost:8000",
+        "https://REPLACE_ME.onrender.com",
+        "https://<render-host>",
+      ]) {
+        expect(() => resolveApiBaseUrl({ apiBaseUrl, nodeEnv: "production" })).toThrow(
+          /NEXT_PUBLIC_API_BASE_URL/,
+        );
+      }
+    });
+
+    it("accepts a valid HTTPS Render URL and normalizes trailing slashes", () => {
+      expect(resolveApiBaseUrl({ apiBaseUrl: `${renderUrl}///`, nodeEnv: "production" })).toBe(
+        renderUrl,
+      );
+    });
+
+    it("keeps the local fallback for non-production builds", () => {
+      expect(resolveApiBaseUrl({ nodeEnv: "test" })).toBe("http://127.0.0.1:8000");
+      expect(resolveApiBaseUrl({ apiBaseUrl: "http://localhost:3001", nodeEnv: "development" })).toBe(
+        "http://localhost:3001",
+      );
+    });
   });
 
   it("sends the bearer token and JSON body", async () => {

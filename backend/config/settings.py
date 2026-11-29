@@ -5,16 +5,68 @@ There are no production credentials or keys in this repository.
 """
 import os
 from pathlib import Path
+from urllib.parse import parse_qs, urlparse
 
 import dj_database_url
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-load_dotenv(BASE_DIR / ".env")
+
+# An explicit production DEBUG value means all configuration must come from the
+# deployment environment. Never let a local .env file fill gaps in production.
+_EXPLICIT_PRODUCTION = os.getenv("DJANGO_DEBUG", "").strip().lower() in {"false", "0", "no", "off"}
+if not _EXPLICIT_PRODUCTION:
+    load_dotenv(BASE_DIR / ".env")
 
 
 def env_bool(name: str, default: bool = False) -> bool:
     return os.getenv(name, str(default)).strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _is_local_host(host: str) -> bool:
+    normalized = host.strip().lower().replace("https://", "").replace("http://", "")
+    normalized = normalized.split("/", 1)[0].replace("[", "").replace("]", "")
+    return normalized in {"localhost", "127.0.0.1", "::1", "testserver"}
+
+
+def _validate_production_configuration() -> None:
+    """Fail clearly when a production deployment keeps local-friendly defaults."""
+    problems: list[str] = []
+
+    if not os.getenv("DJANGO_ALLOWED_HOSTS", "").strip():
+        problems.append("DJANGO_ALLOWED_HOSTS must be set explicitly when DJANGO_DEBUG is false")
+    if not ALLOWED_HOSTS or "*" in ALLOWED_HOSTS or any(_is_local_host(host) for host in ALLOWED_HOSTS):
+        problems.append("DJANGO_ALLOWED_HOSTS must contain explicit non-local hosts, not a wildcard")
+
+    if not os.getenv("CORS_ALLOWED_ORIGINS", "").strip():
+        problems.append("CORS_ALLOWED_ORIGINS must be set explicitly when DJANGO_DEBUG is false")
+    if not CORS_ALLOWED_ORIGINS or "*" in CORS_ALLOWED_ORIGINS:
+        problems.append("CORS_ALLOWED_ORIGINS must not be empty or use a wildcard")
+    for origin in CORS_ALLOWED_ORIGINS:
+        if not origin.startswith("https://") or _is_local_host(origin):
+            problems.append(f"CORS origin is not an HTTPS production origin: {origin}")
+
+    if os.getenv("TEST_DATABASE_URL", "").strip():
+        problems.append("TEST_DATABASE_URL must not be set when DJANGO_DEBUG is false")
+    database_url = DATABASE_URL or ""
+    database_host = urlparse(database_url).hostname or ""
+    database_sslmode = parse_qs(urlparse(database_url).query).get("sslmode", [""])[0].lower()
+    if not database_url or _is_local_host(database_host):
+        problems.append("DATABASE_URL must use a hosted database, not a local host")
+    if database_sslmode not in {"require", "verify-ca", "verify-full"}:
+        problems.append("DATABASE_URL must include sslmode=require, verify-ca or verify-full")
+
+    if not SUPABASE_URL:
+        problems.append("SUPABASE_URL must be set when DJANGO_DEBUG is false")
+    else:
+        parsed_supabase = urlparse(SUPABASE_URL)
+        if parsed_supabase.scheme != "https" or _is_local_host(parsed_supabase.hostname or ""):
+            problems.append("SUPABASE_URL must be an HTTPS production URL")
+        if parsed_supabase.hostname == "example.supabase.co":
+            problems.append("SUPABASE_URL still uses the example placeholder")
+
+    if problems:
+        raise RuntimeError("Invalid production configuration: " + "; ".join(problems))
 
 
 DEBUG = env_bool("DJANGO_DEBUG", False)
@@ -153,6 +205,9 @@ if DEBUG and not SUPABASE_JWT_SECRET and not SUPABASE_JWKS_URL:
     SUPABASE_JWT_SECRET = "local-dev-only-jwt-secret-with-at-least-32-bytes"
 
 JWT_ALGORITHMS = ("HS256", "RS256", "ES256")
+
+if not DEBUG:
+    _validate_production_configuration()
 
 # ── Internationalization ───────────────────────────────────────────────────────
 # English remains the default. Kinyarwanda catalogs are shipped with this project

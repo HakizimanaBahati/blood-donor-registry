@@ -1,10 +1,11 @@
+from django.utils.translation import gettext_lazy as _
 from rest_framework.permissions import BasePermission
 
 
 class IsAuthenticatedUser(BasePermission):
     """Request carries a verified Supabase token with a registry profile."""
 
-    message = "Authentication is required."
+    message = _("Authentication is required.")
 
     def has_permission(self, request, view):
         user = getattr(request, "user", None)
@@ -12,7 +13,7 @@ class IsAuthenticatedUser(BasePermission):
 
 
 class IsAdminUser(BasePermission):
-    message = "This action is restricted to administrators."
+    message = _("This action is restricted to administrators.")
 
     def has_permission(self, request, view):
         user = getattr(request, "user", None)
@@ -20,7 +21,7 @@ class IsAdminUser(BasePermission):
 
 
 class IsHospitalUser(BasePermission):
-    message = "This action is restricted to hospital accounts."
+    message = _("This action is restricted to hospital accounts.")
 
     def has_permission(self, request, view):
         user = getattr(request, "user", None)
@@ -28,5 +29,4 @@ class IsHospitalUser(BasePermission):
             user
             and getattr(user, "is_authenticated", False)
             and user.is_hospital
-            and user.hospital_id is not None
         )

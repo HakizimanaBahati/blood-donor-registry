@@ -3,6 +3,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { ApiError } from "@/lib/api";
+import { translateForLocale } from "@/lib/i18n";
+import { getLocale } from "@/lib/i18n/locales";
 import { clearDevToken, getAccessToken, setDevToken, supabase } from "@/lib/supabase";
 import { devLogin, fetchProfile, requestLogout, type DemoUser } from "@/services/auth";
 import type { Profile } from "@/types";
@@ -25,7 +27,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 function messageOf(error: unknown): string {
   if (error instanceof ApiError || error instanceof Error) return error.message;
-  return "Authentication failed. Please try again.";
+  return translateForLocale(getLocale(), "errors.authFailed");
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -120,7 +122,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!accessToken) {
         setProfile(null);
         setStatus("unauthenticated");
-        setError("Sign-in succeeded but no access token was returned. Please try again.");
+        setError(translateForLocale(getLocale(), "errors.noAccessToken"));
         return null;
       }
       return refresh(accessToken);

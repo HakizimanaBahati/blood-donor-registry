@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
 
 import { useAuth } from "@/components/AuthProvider";
+import { useI18n } from "@/components/I18nProvider";
 import { AccessDeniedState, LoadingState } from "@/components/StateViews";
 import type { Role } from "@/types";
 
@@ -15,6 +16,7 @@ export function ProtectedRoute({
   allowedRoles?: Role[];
 }) {
   const { profile, status } = useAuth();
+  const { t } = useI18n();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -28,9 +30,9 @@ export function ProtectedRoute({
     }
   }, [status, pathname, router]);
 
-  if (status === "loading") return <LoadingState label="Checking your session…" />;
-  if (status === "unauthenticated") return <LoadingState label="Redirecting to sign in…" />;
-  if (status === "recovery") return <LoadingState label="Redirecting to password reset…" />;
+  if (status === "loading") return <LoadingState label={t("login.checkingSession")} />;
+  if (status === "unauthenticated") return <LoadingState label={t("auth.redirectingSignIn")} />;
+  if (status === "recovery") return <LoadingState label={t("auth.redirectingReset")} />;
   if (!profile) return <AccessDeniedState />;
   if (allowedRoles && !allowedRoles.includes(profile.role)) return <AccessDeniedState />;
 

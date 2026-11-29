@@ -13,6 +13,7 @@ from uuid import UUID
 
 import jwt
 from django.conf import settings
+from django.utils.translation import gettext as _
 from jwt import PyJWKClient
 
 logger = logging.getLogger(__name__)
@@ -134,7 +135,7 @@ def _jwk_client() -> PyJWKClient:
     global _jwk_client_instance, _jwk_client_url
     url = settings.SUPABASE_JWKS_URL
     if not url:
-        raise SupabaseTokenError("Asymmetric token verification is not configured")
+        raise SupabaseTokenError(str(_("Asymmetric token verification is not configured")))
     if _jwk_client_instance is None or _jwk_client_url != url:
         _jwk_client_instance = PyJWKClient(url, cache_keys=True, lifespan=3600)
         _jwk_client_url = url
@@ -165,7 +166,7 @@ def verify_access_token(token: str) -> VerifiedToken:
 
     if not token or not isinstance(token, str):
         raise _fail(
-            "Access token is missing",
+            str(_("Access token is missing")),
             category="missing",
             algorithm=algorithm,
             kid_present=kid_present,
@@ -175,7 +176,7 @@ def verify_access_token(token: str) -> VerifiedToken:
         header = jwt.get_unverified_header(token)
     except jwt.PyJWTError as exc:
         raise _fail(
-            "Access token is malformed",
+            str(_("Access token is malformed")),
             category="malformed",
             algorithm=algorithm,
             kid_present=kid_present,
@@ -187,14 +188,14 @@ def verify_access_token(token: str) -> VerifiedToken:
 
     if algorithm not in settings.JWT_ALGORITHMS:
         raise _fail(
-            "Access token uses an unsupported signing algorithm",
+            str(_("Access token uses an unsupported signing algorithm")),
             category="unsupported_algorithm",
             algorithm=algorithm,
             kid_present=kid_present,
         )
     if algorithm == "none":
         raise _fail(
-            "Unsigned access tokens are not accepted",
+            str(_("Unsigned access tokens are not accepted")),
             category="unsigned",
             algorithm=algorithm,
             kid_present=kid_present,
@@ -219,7 +220,7 @@ def verify_access_token(token: str) -> VerifiedToken:
         if algorithm == "HS256":
             if not settings.SUPABASE_JWT_SECRET:
                 raise _fail(
-                    "HS256 token verification is not configured",
+                    str(_("HS256 token verification is not configured")),
                     category="misconfiguration",
                     algorithm=algorithm,
                     kid_present=kid_present,
@@ -232,7 +233,7 @@ def verify_access_token(token: str) -> VerifiedToken:
         raise
     except jwt.ExpiredSignatureError as exc:
         raise _fail(
-            "Access token has expired",
+            str(_("Access token has expired")),
             category="expired",
             algorithm=algorithm,
             kid_present=kid_present,
@@ -240,7 +241,7 @@ def verify_access_token(token: str) -> VerifiedToken:
         ) from exc
     except jwt.InvalidAudienceError as exc:
         raise _fail(
-            "Access token has an invalid audience",
+            str(_("Access token has an invalid audience")),
             category="audience",
             algorithm=algorithm,
             kid_present=kid_present,
@@ -248,7 +249,7 @@ def verify_access_token(token: str) -> VerifiedToken:
         ) from exc
     except jwt.InvalidIssuerError as exc:
         raise _fail(
-            "Access token has an invalid issuer",
+            str(_("Access token has an invalid issuer")),
             category="issuer",
             algorithm=algorithm,
             kid_present=kid_present,
@@ -256,7 +257,7 @@ def verify_access_token(token: str) -> VerifiedToken:
         ) from exc
     except jwt.InvalidSignatureError as exc:
         raise _fail(
-            "Access token signature is invalid",
+            str(_("Access token signature is invalid")),
             category="signature",
             algorithm=algorithm,
             kid_present=kid_present,
@@ -264,7 +265,7 @@ def verify_access_token(token: str) -> VerifiedToken:
         ) from exc
     except jwt.PyJWTError as exc:
         raise _fail(
-            "Access token verification failed",
+            str(_("Access token verification failed")),
             category="verification",
             algorithm=algorithm,
             kid_present=kid_present,
@@ -272,7 +273,7 @@ def verify_access_token(token: str) -> VerifiedToken:
         ) from exc
     except TypeError as exc:  # Unexpected argument/type errors are not JWKS retrieval failures
         raise _fail(
-            "Access token verification is temporarily unavailable",
+            str(_("Access token verification is temporarily unavailable")),
             category="unexpected_type_error",
             algorithm=algorithm,
             kid_present=kid_present,
@@ -280,7 +281,7 @@ def verify_access_token(token: str) -> VerifiedToken:
         ) from exc
     except Exception as exc:  # JWKS/network failures must not leak internal details
         raise _fail(
-            "Access token verification is temporarily unavailable",
+            str(_("Access token verification is temporarily unavailable")),
             category="jwks_retrieval",
             algorithm=algorithm,
             kid_present=kid_present,
@@ -292,7 +293,7 @@ def verify_access_token(token: str) -> VerifiedToken:
         UUID(subject)
     except (ValueError, AttributeError) as exc:
         raise _fail(
-            "Access token has an invalid subject",
+            str(_("Access token has an invalid subject")),
             category="subject",
             algorithm=algorithm,
             kid_present=kid_present,

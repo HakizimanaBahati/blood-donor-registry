@@ -1,4 +1,5 @@
 from django.utils import timezone
+from django.utils.translation import gettext as _
 from rest_framework import serializers
 
 from hospitals.models import Hospital
@@ -17,7 +18,9 @@ class HospitalSerializer(serializers.ModelSerializer):
     def validate_name(self, value):
         value = value.strip()
         if len(value) < 2:
-            raise serializers.ValidationError("Hospital name must contain at least 2 characters.")
+            raise serializers.ValidationError(
+                str(_("Hospital name must contain at least 2 characters."))
+            )
         return value
 
     def create(self, validated_data):

@@ -1,10 +1,15 @@
 import type { EligibilityBadgeValue } from "@/lib/constants";
+import { LOCALE_TAGS, type Locale } from "@/lib/i18n/locales";
 
-export function formatDate(value: string | null | undefined, withTime = false): string {
+export function formatDate(
+  value: string | null | undefined,
+  withTime = false,
+  locale: Locale = "en",
+): string {
   if (!value) return "—";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "—";
-  return date.toLocaleDateString("en-US", {
+  return date.toLocaleDateString(LOCALE_TAGS[locale], {
     year: "numeric",
     month: "short",
     day: "numeric",

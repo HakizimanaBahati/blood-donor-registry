@@ -3,16 +3,32 @@
 import { createClient } from "@supabase/supabase-js";
 
 import { DEV_TOKEN_KEY } from "@/lib/constants";
+import { resolveSupabaseConfiguration } from "@/lib/supabase-config";
 
-// Placeholders keep the app renderable without a Supabase project. Real Auth
-// only works when both public environment variables are configured.
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "http://localhost:54321";
 // Supabase's newer publishable key (sb_publishable_...) replaces the legacy anon key.
 // Support both names so existing .env files keep working.
+const productionBuild = process.env.NODE_ENV === "production";
+const supabaseConfig = resolveSupabaseConfiguration(
+  {
+    url: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    publishableKey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY,
+    anonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+  },
+  productionBuild,
+);
+
+// Keep the offline development demo usable while ensuring production never falls
+// back to local Supabase values. Production configuration is validated above.
+const supabaseUrl =
+  supabaseConfig?.url ?? (productionBuild ? undefined : "http://localhost:54321");
 const supabaseAnonKey =
-  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-  "local-anon-key-placeholder";
+  supabaseConfig?.key ?? (productionBuild ? undefined : "local-anon-key-placeholder");
+
+if (!supabaseUrl || !supabaseAnonKey) {
+  throw new Error(
+    "Supabase authentication configuration is missing. Set NEXT_PUBLIC_SUPABASE_URL and either NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY or NEXT_PUBLIC_SUPABASE_ANON_KEY.",
+  );
+}
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {

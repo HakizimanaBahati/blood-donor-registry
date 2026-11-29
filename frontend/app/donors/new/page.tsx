@@ -4,10 +4,11 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 
 import { AppShell } from "@/components/AppShell";
+import { useI18n } from "@/components/I18nProvider";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { ErrorState, SuccessBanner } from "@/components/StateViews";
-import { errorMessage } from "@/lib/errors";
 import { BLOOD_TYPES } from "@/lib/constants";
+import { errorMessage } from "@/lib/errors";
 import { todayInputValue } from "@/lib/format";
 import { createDonor } from "@/services/donors";
 import type { Donor } from "@/types";
@@ -16,6 +17,7 @@ const fieldClass = "mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 tex
 const emptyForm = { name: "", blood_type: "A+", phone: "", last_donation: "" };
 
 export default function NewDonorPage() {
+  const { t, badgeLabel } = useI18n();
   const [form, setForm] = useState(emptyForm);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -45,35 +47,36 @@ export default function NewDonorPage() {
   return (
     <ProtectedRoute allowedRoles={["admin"]}>
       <AppShell
-        title="Add donor"
-        description="Register a new donor. Eligibility is calculated by the server from the last donation date."
+        title={t("donorForm.title")}
+        description={t("donorForm.description")}
         actions={
           <Link
             href="/donors"
             className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100"
           >
-            ← Back to donors
+            {t("donorForm.back")}
           </Link>
         }
       >
         <div className="mx-auto max-w-2xl space-y-5">
           {created ? (
             <SuccessBanner>
-              <p className="font-semibold">{created.name} was added to the registry.</p>
+              <p className="font-semibold">{t("donorForm.created", { name: created.name })}</p>
               <p className="mt-1">
-                Eligibility: <span className="capitalize">{created.eligibility_badge.replace("_", " ")}</span>.{" "}
+                {t("donorForm.eligibilityLabel")}{" "}
+                <span>{badgeLabel(created.eligibility_badge)}</span>.{" "}
                 <Link href={`/donors/${created.id}`} className="underline">
-                  View donor
+                  {t("donorForm.viewDonor")}
                 </Link>{" "}
                 ·{" "}
                 <button type="button" onClick={() => setCreated(null)} className="underline">
-                  Add another
+                  {t("donorForm.addAnother")}
                 </button>
               </p>
             </SuccessBanner>
           ) : null}
 
-          {error ? <ErrorState title="Registration failed" message={error} /> : null}
+          {error ? <ErrorState title={t("donorForm.failed")} message={error} /> : null}
 
           <form
             onSubmit={handleSubmit}
@@ -81,7 +84,7 @@ export default function NewDonorPage() {
           >
             <div>
               <label htmlFor="name" className="block text-sm font-medium text-slate-700">
-                Full name
+                {t("common.fullName")}
               </label>
               <input
                 id="name"
@@ -90,14 +93,14 @@ export default function NewDonorPage() {
                 value={form.name}
                 onChange={(event) => setForm({ ...form, name: event.target.value })}
                 className={fieldClass}
-                placeholder="e.g. Jordan Lee"
+                placeholder={t("donorForm.namePlaceholder")}
               />
             </div>
 
             <div className="grid gap-5 sm:grid-cols-2">
               <div>
                 <label htmlFor="blood_type" className="block text-sm font-medium text-slate-700">
-                  Blood type
+                  {t("common.bloodType")}
                 </label>
                 <select
                   id="blood_type"
@@ -114,7 +117,7 @@ export default function NewDonorPage() {
               </div>
               <div>
                 <label htmlFor="phone" className="block text-sm font-medium text-slate-700">
-                  Phone
+                  {t("common.phone")}
                 </label>
                 <input
                   id="phone"
@@ -123,15 +126,15 @@ export default function NewDonorPage() {
                   value={form.phone}
                   onChange={(event) => setForm({ ...form, phone: event.target.value })}
                   className={fieldClass}
-                  placeholder="+1 555 010 1234"
+                  placeholder={t("donorForm.phonePlaceholder")}
                 />
-                <p className="mt-1 text-xs text-slate-500">Must be unique across the registry.</p>
+                <p className="mt-1 text-xs text-slate-500">{t("donorForm.phoneHint")}</p>
               </div>
             </div>
 
             <div>
               <label htmlFor="last_donation" className="block text-sm font-medium text-slate-700">
-                Last donation <span className="font-normal text-slate-400">(optional)</span>
+                {t("donorForm.lastDonation")} <span className="font-normal text-slate-400">{t("common.optional")}</span>
               </label>
               <input
                 id="last_donation"
@@ -141,9 +144,7 @@ export default function NewDonorPage() {
                 onChange={(event) => setForm({ ...form, last_donation: event.target.value })}
                 className={fieldClass}
               />
-              <p className="mt-1 text-xs text-slate-500">
-                Leave empty for a new donor with no recorded donation history.
-              </p>
+              <p className="mt-1 text-xs text-slate-500">{t("donorForm.lastDonationHint")}</p>
             </div>
 
             <button
@@ -151,7 +152,7 @@ export default function NewDonorPage() {
               disabled={busy}
               className="w-full rounded-lg bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
             >
-              {busy ? "Saving…" : "Add donor"}
+              {busy ? t("common.saving") : t("donorForm.submit")}
             </button>
           </form>
         </div>

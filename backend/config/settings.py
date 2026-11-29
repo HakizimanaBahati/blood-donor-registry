@@ -63,6 +63,7 @@ MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.middleware.common.CommonMiddleware",
+    "django.middleware.locale.LocaleMiddleware",
     "authentication.middleware.SupabaseClaimsMiddleware",
 ]
 
@@ -148,8 +149,20 @@ if DEBUG and not SUPABASE_JWT_SECRET and not SUPABASE_JWKS_URL:
 
 JWT_ALGORITHMS = ("HS256", "RS256", "ES256")
 
-# ── Misc ──────────────────────────────────────────────────────────────────────
-LANGUAGE_CODE = "en-us"
+# ── Internationalization ───────────────────────────────────────────────────────
+# English remains the default. Kinyarwanda catalogs are shipped with this project
+# because Django does not provide a built-in `rw` locale.
+LANGUAGE_CODE = "en"
+LANGUAGES = [
+    ("en", "English"),
+    ("rw", "Kinyarwanda"),
+    ("fr", "Français"),
+]
+LOCALE_PATHS = [BASE_DIR / "locale"]
+LANGUAGE_COOKIE_NAME = "bdr_locale"
+LANGUAGE_COOKIE_HTTPONLY = False  # readable by the frontend's language selector
+LANGUAGE_COOKIE_SAMESITE = "Lax"
+LANGUAGE_COOKIE_SECURE = not DEBUG
 TIME_ZONE = "UTC"
 USE_I18N = True
 USE_TZ = True

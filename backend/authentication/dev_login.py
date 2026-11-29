@@ -8,6 +8,7 @@ import time
 
 import jwt
 from django.conf import settings
+from django.utils.translation import gettext as _
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -25,10 +26,12 @@ class DevLoginView(APIView):
 
     def post(self, request):
         if not settings.DEBUG:
-            raise PermissionDenied("Development login is disabled in production.")
+            raise PermissionDenied(str(_("Development login is disabled in production.")))
         key = request.data.get("user")
         if key not in DEV_USERS:
-            raise ValidationError({"user": "Choose admin, hospital1 or hospital2."})
+            raise ValidationError(
+                {"user": str(_("Choose admin, hospital1 or hospital2."))}
+            )
         user_id, role = DEV_USERS[key]
         now = int(time.time())
         claims = {

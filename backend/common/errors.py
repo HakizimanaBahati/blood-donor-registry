@@ -3,6 +3,7 @@ import logging
 
 from django.core.exceptions import PermissionDenied as DjangoPermissionDenied
 from django.http import Http404
+from django.utils.translation import gettext as _
 from rest_framework.exceptions import (
     APIException,
     AuthenticationFailed,
@@ -27,7 +28,7 @@ def api_exception_handler(exc, context):
             {
                 "error": {
                     "code": "internal_error",
-                    "message": "An unexpected error occurred. Please try again later.",
+                    "message": str(_("An unexpected error occurred. Please try again later.")),
                     "details": None,
                 }
             },
@@ -37,39 +38,39 @@ def api_exception_handler(exc, context):
     status = response.status_code
     if isinstance(exc, IneligibleDonorError):
         code = "ineligible_donor"
-        message = "This donor is not eligible to donate yet."
+        message = str(_("This donor is not eligible to donate yet."))
         details = exc.detail
     elif isinstance(exc, (ValidationError,)):
         code = "validation_error"
-        message = "The request contains invalid data."
+        message = str(_("The request contains invalid data."))
         details = response.data
     elif isinstance(exc, (NotAuthenticated, AuthenticationFailed)):
         code = "authentication_failed"
-        message = "Authentication is required or the supplied token is invalid."
+        message = str(_("Authentication is required or the supplied token is invalid."))
         details = None
     elif isinstance(exc, (PermissionDenied, DjangoPermissionDenied)):
         code = "permission_denied"
-        message = "You do not have permission to perform this action."
+        message = str(_("You do not have permission to perform this action."))
         details = None
     elif isinstance(exc, Http404):
         code = "not_found"
-        message = "The requested resource does not exist."
+        message = str(_("The requested resource does not exist."))
         details = None
     elif status == 404:
         code = "not_found"
-        message = "The requested resource does not exist."
+        message = str(_("The requested resource does not exist."))
         details = None
     elif status == 401:
         code = "authentication_failed"
-        message = "Authentication is required or the supplied token is invalid."
+        message = str(_("Authentication is required or the supplied token is invalid."))
         details = None
     elif status == 403:
         code = "permission_denied"
-        message = "You do not have permission to perform this action."
+        message = str(_("You do not have permission to perform this action."))
         details = None
     elif status == 400:
         code = "bad_request"
-        message = "The request could not be processed."
+        message = str(_("The request could not be processed."))
         details = response.data
     elif isinstance(exc, APIException):
         code = "api_error"
@@ -77,7 +78,7 @@ def api_exception_handler(exc, context):
         details = None
     else:
         code = "error"
-        message = "The request could not be processed."
+        message = str(_("The request could not be processed."))
         details = None
 
     response.data = {

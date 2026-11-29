@@ -2,6 +2,7 @@ import re
 
 from django.db import connection
 from django.utils import timezone
+from django.utils.translation import gettext as _
 from rest_framework import serializers
 
 from donors.models import Donor
@@ -75,14 +76,20 @@ class DonorSerializer(serializers.ModelSerializer):
     def validate_name(self, value):
         value = value.strip()
         if len(value) < 2:
-            raise serializers.ValidationError("Name must contain at least 2 characters.")
+            raise serializers.ValidationError(
+                str(_("Name must contain at least 2 characters."))
+            )
         return value
 
     def validate_phone(self, value):
         value = value.strip()
         if not PHONE_PATTERN.fullmatch(value):
             raise serializers.ValidationError(
-                "Enter a valid phone number (digits, spaces, +, -, brackets; 7-36 characters)."
+                str(
+                    _(
+                        "Enter a valid phone number (digits, spaces, +, -, brackets; 7-36 characters)."
+                    )
+                )
             )
         normalized = re.sub(r"[^0-9]", "", value)
         instance = getattr(self, "instance", None)
@@ -101,12 +108,16 @@ class DonorSerializer(serializers.ModelSerializer):
                     [normalized],
                 )
             if cursor.fetchone():
-                raise serializers.ValidationError("A donor with this phone number already exists.")
+                raise serializers.ValidationError(
+                    str(_("A donor with this phone number already exists."))
+                )
         return value
 
     def validate_last_donation(self, value):
         if value and value > timezone.localdate():
-            raise serializers.ValidationError("Last donation date cannot be in the future.")
+            raise serializers.ValidationError(
+                str(_("Last donation date cannot be in the future."))
+            )
         return value
 
     def create(self, validated_data):

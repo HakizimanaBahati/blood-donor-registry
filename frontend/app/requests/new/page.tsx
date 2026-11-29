@@ -4,15 +4,16 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useState, type FormEvent } from "react";
 
-import { useAuth } from "@/components/AuthProvider";
 import { AppShell } from "@/components/AppShell";
+import { useAuth } from "@/components/AuthProvider";
 import { EligibilityBadge } from "@/components/EligibilityBadge";
+import { useI18n } from "@/components/I18nProvider";
 import { LoadingState, SuccessBanner } from "@/components/StateViews";
 import { useAsync } from "@/hooks/useAsync";
 import { isIneligibleDonorError } from "@/lib/api";
 import { BLOOD_TYPES } from "@/lib/constants";
 import { errorMessage } from "@/lib/errors";
-import { listDonors, getDonor } from "@/services/donors";
+import { getDonor, listDonors } from "@/services/donors";
 import { listHospitals } from "@/services/hospitals";
 import { createRequest } from "@/services/requests";
 import type { BloodRequest, BloodRequestWritePayload, Donor } from "@/types";
@@ -22,6 +23,7 @@ const fieldClass = "mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 tex
 function NewRequestForm() {
   const searchParams = useSearchParams();
   const { profile } = useAuth();
+  const { t, formatNumber } = useI18n();
   const isAdmin = profile?.role === "admin";
   const initialDonor = searchParams.get("donor") ?? "";
 
@@ -74,25 +76,29 @@ function NewRequestForm() {
 
   return (
     <AppShell
-      title="New blood request"
-      description="Hospital staff are scoped to their own hospital. Donor eligibility is re-checked by the server when you submit."
+      title={t("requestForm.title")}
+      description={t("requestForm.description")}
       actions={
         <Link
           href="/requests"
           className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100"
         >
-          ← All requests
+          {t("requestForm.back")}
         </Link>
       }
     >
       <div className="mx-auto max-w-3xl space-y-5">
         {created ? (
           <SuccessBanner>
-            <p className="font-semibold">Request created successfully.</p>
+            <p className="font-semibold">{t("requestForm.created")}</p>
             <p className="mt-1">
-              {created.blood_type} × {created.units} for {created.hospital_name}.{" "}
+              {t("requestForm.createdDetail", {
+                type: created.blood_type,
+                units: formatNumber(created.units),
+                hospital: created.hospital_name,
+              })}{" "}
               <Link href="/requests" className="underline">
-                View requests
+                {t("requestForm.viewRequests")}
               </Link>
             </p>
           </SuccessBanner>
@@ -101,14 +107,11 @@ function NewRequestForm() {
         {error ? (
           <div className="rounded-xl border border-rose-200 bg-rose-50 p-5" role="alert">
             <h2 className="text-sm font-semibold text-rose-900">
-              {isIneligibleDonorError(error) ? "The server rejected this donor" : "Request failed"}
+              {isIneligibleDonorError(error) ? t("requestForm.rejectedDonor") : t("requestForm.failed")}
             </h2>
             <p className="mt-1 text-sm text-rose-700">{errorMessage(error)}</p>
             {isIneligibleDonorError(error) ? (
-              <p className="mt-2 text-xs text-rose-600">
-                Eligibility was decided by the API, not by this form. Choose an eligible donor or
-                leave the donor unassigned.
-              </p>
+              <p className="mt-2 text-xs text-rose-600">{t("requestForm.eligibilityNote")}</p>
             ) : null}
           </div>
         ) : null}
@@ -117,10 +120,10 @@ function NewRequestForm() {
           {isAdmin ? (
             <div>
               <label htmlFor="hospital" className="block text-sm font-medium text-slate-700">
-                Hospital
+                {t("requestForm.hospitalLabel")}
               </label>
               {hospitalsQuery.loading ? (
-                <p className="mt-2 text-sm text-slate-500">Loading hospitals…</p>
+                <p className="mt-2 text-sm text-slate-500">{t("requestForm.loadingHospitals")}</p>
               ) : hospitalsQuery.error ? (
                 <p className="mt-2 text-sm text-rose-600">{hospitalsQuery.error}</p>
               ) : (
@@ -131,7 +134,7 @@ function NewRequestForm() {
                   onChange={(event) => setHospitalId(event.target.value)}
                   className={fieldClass}
                 >
-                  <option value="">Select a hospital…</option>
+                  <option value="">{t("requestForm.selectHospital")}</option>
                   {hospitalsQuery.data?.results.map((hospital) => (
                     <option key={hospital.id} value={hospital.id}>
                       {hospital.name}
@@ -142,17 +145,15 @@ function NewRequestForm() {
             </div>
           ) : (
             <div className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">
-              Hospital: <span className="font-semibold">your registered hospital</span>
-              <p className="mt-1 text-xs text-slate-500">
-                The API assigns this automatically from your verified profile.
-              </p>
+              {t("common.hospital")}: <span className="font-semibold">{t("requestForm.yourHospital")}</span>
+              <p className="mt-1 text-xs text-slate-500">{t("requestForm.hospitalAuto")}</p>
             </div>
           )}
 
           <div className="grid gap-5 sm:grid-cols-2">
             <div>
               <label htmlFor="request-type" className="block text-sm font-medium text-slate-700">
-                Blood type
+                {t("common.bloodType")}
               </label>
               <select
                 id="request-type"
@@ -169,7 +170,7 @@ function NewRequestForm() {
             </div>
             <div>
               <label htmlFor="units" className="block text-sm font-medium text-slate-700">
-                Units needed
+                {t("requestForm.unitsNeeded")}
               </label>
               <input
                 id="units"
@@ -186,7 +187,7 @@ function NewRequestForm() {
 
           <div>
             <label htmlFor="notes" className="block text-sm font-medium text-slate-700">
-              Notes <span className="font-normal text-slate-400">(optional)</span>
+              {t("common.notes")} <span className="font-normal text-slate-400">{t("common.optional")}</span>
             </label>
             <textarea
               id="notes"
@@ -194,15 +195,17 @@ function NewRequestForm() {
               value={notes}
               onChange={(event) => setNotes(event.target.value)}
               className={fieldClass}
-              placeholder="Urgency, scheduling details, or other context"
+              placeholder={t("requestForm.notesPlaceholder")}
             />
           </div>
 
           <div className="rounded-xl border border-slate-200 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="text-sm font-semibold">Donor <span className="font-normal text-slate-400">(optional)</span></h2>
-                <p className="text-xs text-slate-500">Only eligible donors are returned by the API.</p>
+                <h2 className="text-sm font-semibold">
+                  {t("requestForm.donorOptional")} <span className="font-normal text-slate-400">{t("common.optional")}</span>
+                </h2>
+                <p className="text-xs text-slate-500">{t("requestForm.donorNote")}</p>
               </div>
               {selectedDonor ? (
                 <button
@@ -210,12 +213,16 @@ function NewRequestForm() {
                   onClick={() => setSelectedDonor("")}
                   className="text-xs font-semibold text-rose-600 hover:underline"
                 >
-                  Clear selection
+                  {t("common.clearSelection")}
                 </button>
               ) : null}
             </div>
 
-            {selectedQuery.loading ? <div className="mt-3"><LoadingState label="Checking donor…" /></div> : null}
+            {selectedQuery.loading ? (
+              <div className="mt-3">
+                <LoadingState label={t("requestForm.checkingDonor")} />
+              </div>
+            ) : null}
             {selectedQuery.data ? (
               <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-emerald-50 p-3">
                 <div>
@@ -231,21 +238,23 @@ function NewRequestForm() {
             {!selectedDonor ? (
               <div className="mt-4">
                 <label htmlFor="donor-search" className="block text-xs font-semibold text-slate-600">
-                  Find an eligible donor
+                  {t("requestForm.findDonor")}
                 </label>
                 <input
                   id="donor-search"
                   type="search"
                   value={donorSearch}
                   onChange={(event) => setDonorSearch(event.target.value)}
-                  placeholder="Search by name"
+                  placeholder={t("requestForm.donorSearchPlaceholder")}
                   className={fieldClass}
                 />
                 <div className="mt-3 max-h-56 space-y-2 overflow-y-auto">
-                  {donorsQuery.loading ? <p className="text-sm text-slate-500">Loading donors…</p> : null}
+                  {donorsQuery.loading ? (
+                    <p className="text-sm text-slate-500">{t("requestForm.loadingDonors")}</p>
+                  ) : null}
                   {donorsQuery.error ? <p className="text-sm text-rose-600">{donorsQuery.error}</p> : null}
                   {donorsQuery.data && !donorsQuery.data.results.length ? (
-                    <p className="text-sm text-slate-500">No eligible donors found.</p>
+                    <p className="text-sm text-slate-500">{t("requestForm.noEligibleDonors")}</p>
                   ) : null}
                   {donorsQuery.data?.results.map((donor) => (
                     <button
@@ -258,7 +267,7 @@ function NewRequestForm() {
                         <span className="block text-sm font-medium">{donor.name}</span>
                         <span className="block text-xs text-slate-500">{donor.blood_type}</span>
                       </span>
-                      <span className="text-xs font-semibold text-rose-600">Select</span>
+                      <span className="text-xs font-semibold text-rose-600">{t("common.select")}</span>
                     </button>
                   ))}
                 </div>
@@ -271,7 +280,7 @@ function NewRequestForm() {
             disabled={busy || (isAdmin && !hospitalId)}
             className="w-full rounded-lg bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
           >
-            {busy ? "Creating…" : "Create request"}
+            {busy ? t("requestForm.creating") : t("requestForm.submit")}
           </button>
         </form>
       </div>
@@ -280,8 +289,9 @@ function NewRequestForm() {
 }
 
 export default function NewRequestPage() {
+  const { t } = useI18n();
   return (
-    <Suspense fallback={<LoadingState label="Preparing request form…" />}>
+    <Suspense fallback={<LoadingState label={t("requestForm.preparing")} />}>
       <NewRequestForm />
     </Suspense>
   );

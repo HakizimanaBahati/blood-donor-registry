@@ -1,4 +1,6 @@
 import { DEV_TOKEN_KEY } from "@/lib/constants";
+import { translateForLocale } from "@/lib/i18n";
+import { acceptLanguage, getLocale } from "@/lib/i18n/locales";
 import { getAccessToken } from "@/lib/supabase";
 
 const configuredBase = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:8000";
@@ -53,7 +55,7 @@ export class ApiError extends Error {
   }
 }
 
-function errorMessage(payload: unknown, status: number): string {
+function errorMessage(payload: unknown, status: number, locale = getLocale()): string {
   const envelope = asRecord(asRecord(payload)?.error) as ApiErrorEnvelope | null;
   if (envelope) {
     const detailed = stringifyDetails(envelope.details);
@@ -64,10 +66,10 @@ function errorMessage(payload: unknown, status: number): string {
   if (typeof root?.detail === "string") return root.detail;
   const detailedRoot = stringifyDetails(root?.detail);
   if (detailedRoot) return detailedRoot;
-  if (status === 401) return "Your session has expired. Please sign in again.";
-  if (status === 403) return "You do not have permission to do that.";
-  if (status === 404) return "The requested item was not found.";
-  return `Request failed (${status || "network"}).`;
+  if (status === 401) return translateForLocale(locale, "errors.sessionExpired");
+  if (status === 403) return translateForLocale(locale, "errors.permissionDenied");
+  if (status === 404) return translateForLocale(locale, "errors.notFound");
+  return translateForLocale(locale, "errors.requestFailed", { status: status || "network" });
 }
 
 export interface RequestOptions {
@@ -87,7 +89,10 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
       ? options.token
       : await getAccessToken();
 
-  const headers: Record<string, string> = { Accept: "application/json" };
+  const headers: Record<string, string> = {
+    Accept: "application/json",
+    "Accept-Language": acceptLanguage(getLocale()),
+  };
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
   if (token) headers.Authorization = `Bearer ${token}`;
 
@@ -102,7 +107,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     });
   } catch (error) {
     if (error instanceof DOMException && error.name === "AbortError") throw error;
-    throw new ApiError("Cannot reach the API. Check that the Django server is running.", 0);
+    throw new ApiError(translateForLocale(getLocale(), "errors.network"), 0);
   }
 
   const text = await response.text();

@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState, type DependencyList } from "react";
 
 import { isAbortError } from "@/lib/api";
+import { translateForLocale } from "@/lib/i18n";
+import { getLocale } from "@/lib/i18n/locales";
 
 export interface AsyncResult<T> {
   data: T | null;
@@ -33,7 +35,11 @@ export function useAsync<T>(loader: (signal: AbortSignal) => Promise<T>, deps: D
       .catch((reason: unknown) => {
         if (controller.signal.aborted || isAbortError(reason)) return;
         setData(null);
-        setError(reason instanceof Error ? reason.message : "Something went wrong.");
+        setError(
+          reason instanceof Error && reason.message
+            ? reason.message
+            : translateForLocale(getLocale(), "errors.somethingWrong"),
+        );
         setLoading(false);
       });
 

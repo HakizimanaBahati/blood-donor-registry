@@ -9,6 +9,7 @@ from datetime import date
 from typing import Optional
 
 from django.utils import timezone
+from django.utils.translation import gettext as _, ngettext
 
 from common.exceptions import IneligibleDonorError
 
@@ -25,8 +26,11 @@ class EligibilityInfo:
     eligibility_badge: str
 
 
-def _plural(count: int) -> str:
-    return "day" if count == 1 else "days"
+def _wait_message(message: str, count: int) -> str:
+    return _(message) % {
+        "count": count,
+        "unit": ngettext("day", "days", count),
+    }
 
 
 def calculate_eligibility(
@@ -41,9 +45,11 @@ def calculate_eligibility(
             has_donation_history=False,
             days_since_last_donation=None,
             days_until_eligible=0,
-            eligibility_message=(
-                "No donation history recorded. Eligible for preliminary registry "
-                "screening; clinical screening still required."
+            eligibility_message=str(
+                _(
+                    "No donation history recorded. Eligible for preliminary registry "
+                    "screening; clinical screening still required."
+                )
             ),
             eligibility_badge="no_history",
         )
@@ -55,8 +61,8 @@ def calculate_eligibility(
             has_donation_history=True,
             days_since_last_donation=days_since,
             days_until_eligible=0,
-            eligibility_message=(
-                "Eligible under the 90-day registry rule. Clinical screening still required."
+            eligibility_message=str(
+                _("Eligible under the 90-day registry rule. Clinical screening still required.")
             ),
             eligibility_badge="eligible",
         )
@@ -67,9 +73,9 @@ def calculate_eligibility(
         has_donation_history=True,
         days_since_last_donation=days_since,
         days_until_eligible=remaining,
-        eligibility_message=(
-            f"This donor is not eligible yet. Please wait {remaining} "
-            f"more {_plural(remaining)}."
+        eligibility_message=_wait_message(
+            "This donor is not eligible yet. Please wait %(count)s more %(unit)s.",
+            remaining,
         ),
         eligibility_badge="ineligible",
     )
@@ -81,10 +87,9 @@ def ensure_donor_selectable(donor, today: Optional[date] = None) -> EligibilityI
     if not info.eligible:
         raise IneligibleDonorError(
             {
-                "message": (
-                    "This donor is not eligible to donate yet. Please wait "
-                    f"{info.days_until_eligible} more "
-                    f"{_plural(info.days_until_eligible)}."
+                "message": _wait_message(
+                    "This donor is not eligible to donate yet. Please wait %(count)s more %(unit)s.",
+                    info.days_until_eligible,
                 ),
                 "days_until_eligible": info.days_until_eligible,
                 "eligibility_badge": info.eligibility_badge,

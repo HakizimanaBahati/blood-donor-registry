@@ -1,3 +1,4 @@
+from django.utils.translation import gettext as _
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
@@ -23,9 +24,11 @@ class LogoutView(APIView):
     def post(self, request):
         return Response(
             {
-                "message": (
-                    "Django has no server-side session to destroy. Call "
-                    "supabase.auth.signOut() in the frontend and discard the access token."
+                "message": str(
+                    _(
+                        "Django has no server-side session to destroy. Call "
+                        "supabase.auth.signOut() in the frontend and discard the access token."
+                    )
                 )
             }
         )

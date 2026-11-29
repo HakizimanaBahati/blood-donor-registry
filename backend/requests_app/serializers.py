@@ -1,4 +1,5 @@
 from django.utils import timezone
+from django.utils.translation import gettext as _
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
@@ -86,13 +87,17 @@ class BloodRequestSerializer(serializers.ModelSerializer):
 
     def validate_units(self, value):
         if value <= 0:
-            raise ValidationError("Units must be greater than zero.")
+            raise ValidationError(str(_("Units must be greater than zero.")))
         return value
 
     def _assert_hospital_allowed(self, hospital, user):
         if hospital is not None and user.is_hospital and hospital.pk != user.hospital_id:
             raise PermissionDenied(
-                "Hospital accounts may only create or modify requests for their own hospital."
+                str(
+                    _(
+                        "Hospital accounts may only create or modify requests for their own hospital."
+                    )
+                )
             )
 
     def create(self, validated_data):
@@ -103,7 +108,7 @@ class BloodRequestSerializer(serializers.ModelSerializer):
                 hospital = Hospital.objects.get(pk=user.hospital_id)
             else:
                 raise ValidationError(
-                    {"hospital_id": "Administrators must specify a hospital_id."}
+                    {"hospital_id": str(_("Administrators must specify a hospital_id."))}
                 )
         else:
             self._assert_hospital_allowed(hospital, user)

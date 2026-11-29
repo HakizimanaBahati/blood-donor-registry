@@ -2,6 +2,7 @@ from datetime import timedelta
 
 from django.db.models import Case, IntegerField, Q, Value, When
 from django.utils import timezone
+from django.utils.translation import gettext as _
 from rest_framework import generics
 from rest_framework.exceptions import ValidationError
 from rest_framework.filters import OrderingFilter
@@ -34,8 +35,9 @@ class DonorQuerySetMixin:
             if blood_type not in BLOOD_TYPE_VALUES:
                 raise ValidationError(
                     {
-                        "blood_type": (
-                            "Invalid blood type. Use one of: " + ", ".join(sorted(BLOOD_TYPE_VALUES))
+                        "blood_type": str(
+                            _("Invalid blood type. Use one of: %(types)s.")
+                            % {"types": ", ".join(sorted(BLOOD_TYPE_VALUES))}
                         )
                     }
                 )
@@ -45,7 +47,7 @@ class DonorQuerySetMixin:
         if eligible is not None:
             normalized = eligible.strip().lower()
             if normalized not in {"true", "false", "1", "0"}:
-                raise ValidationError({"eligible": "Use true or false."})
+                raise ValidationError({"eligible": str(_("Use true or false."))})
             queryset = queryset.filter(is_eligible=1 if normalized in {"true", "1"} else 0)
 
         search = params.get("search", "").strip()

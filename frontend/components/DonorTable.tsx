@@ -1,21 +1,25 @@
+"use client";
+
 import Link from "next/link";
 
 import { EligibilityBadge } from "@/components/EligibilityBadge";
-import { formatDate } from "@/lib/format";
+import { useI18n } from "@/components/I18nProvider";
 import type { Donor } from "@/types";
 
 export function DonorTable({ donors }: { donors: Donor[] }) {
+  const { t, formatDate } = useI18n();
+
   return (
     <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
-      <table className="min-w-full divide-y divide-slate-200 text-sm">
+      <table className="min-w-full divide-y divide-slate-200 text-sm" aria-label={t("table.donorTableAria")}>
         <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">
           <tr>
-            <th className="px-4 py-3">Donor</th>
-            <th className="px-4 py-3">Blood type</th>
-            <th className="px-4 py-3">Last donation</th>
-            <th className="px-4 py-3">Eligibility</th>
-            <th className="px-4 py-3">Phone</th>
-            <th className="px-4 py-3 text-right">Details</th>
+            <th className="px-4 py-3">{t("table.donor")}</th>
+            <th className="px-4 py-3">{t("table.bloodType")}</th>
+            <th className="px-4 py-3">{t("table.lastDonation")}</th>
+            <th className="px-4 py-3">{t("table.eligibility")}</th>
+            <th className="px-4 py-3">{t("table.phone")}</th>
+            <th className="px-4 py-3 text-right">{t("table.details")}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
@@ -35,14 +39,16 @@ export function DonorTable({ donors }: { donors: Donor[] }) {
                 </div>
               </td>
               <td className="px-4 py-3 text-slate-600">
-                {donor.phone ?? <span className="text-xs italic text-slate-400">Eligible donors only</span>}
+                {donor.phone ?? (
+                  <span className="text-xs italic text-slate-400">{t("table.eligibleOnly")}</span>
+                )}
               </td>
               <td className="px-4 py-3 text-right">
                 <Link
                   href={`/donors/${donor.id}`}
                   className="text-sm font-semibold text-rose-600 hover:text-rose-800 hover:underline"
                 >
-                  View →
+                  {t("table.viewArrow")}
                 </Link>
               </td>
             </tr>

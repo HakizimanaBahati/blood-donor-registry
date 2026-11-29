@@ -5,9 +5,11 @@ hospital staff search donors, create blood requests and view analytics. Supabase
 PostgreSQL/Auth backs a Django REST Framework API, which a Next.js App Router dashboard
 consumes.
 
-> **Status:** Phases 1–7 are complete and locally verified. Database assertions, 64 Django
-> tests, 11 frontend tests, lint, type-check and production build all pass. See
-> [`docs/DEVELOPMENT_PLAN.md`](docs/DEVELOPMENT_PLAN.md) for the phase-by-phase checklist.
+> **Status:** Phases 1–7 are complete and locally verified. Database assertions, 132 Django
+> tests, 51 frontend tests, lint, type-check and production build all pass. The interface
+> supports English, Kinyarwanda and French. See
+> [`docs/DEVELOPMENT_PLAN.md`](docs/DEVELOPMENT_PLAN.md) for the phase-by-phase checklist and
+> [`docs/INTERNATIONALIZATION.md`](docs/INTERNATIONALIZATION.md) for language configuration.
 
 > **Clinical disclaimer:** the 90-day rule is a classroom **registry screening** rule, not
 > a medical eligibility assessment. Clinical screening and national guidelines still apply.
@@ -206,6 +208,7 @@ Full request/response schemas and error envelopes are in
 - [Engineering decisions](docs/DECISIONS.md)
 - [Architecture, ERD and request trace](docs/ARCHITECTURE.md)
 - [API documentation](docs/API_DOCUMENTATION.md)
+- [Internationalization (en / rw / fr)](docs/INTERNATIONALIZATION.md)
 - [Three curl checks](docs/CURL_TESTS.md)
 - [Network tab guide](docs/NETWORK_TAB_GUIDE.md)
 - [Bug report template](docs/BUG_REPORT_TEMPLATE.md)

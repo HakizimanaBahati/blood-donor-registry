@@ -1,0 +1,96 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  replace: vi.fn(),
+  signInWithPassword: vi.fn(),
+  resetPasswordForEmail: vi.fn(),
+}));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), replace: mocks.replace }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+
+vi.mock("@/components/AuthProvider", () => ({
+  useAuth: () => ({
+    profile: null,
+    status: "unauthenticated",
+    error: null,
+    signInWithPassword: mocks.signInWithPassword,
+    signInWithDemo: vi.fn(),
+  }),
+}));
+
+vi.mock("@/lib/supabase", () => ({
+  isDevLoginEnabled: () => false,
+  supabase: {
+    auth: {
+      resetPasswordForEmail: mocks.resetPasswordForEmail,
+    },
+  },
+}));
+
+import LoginPage from "@/app/login/page";
+import { I18nProvider } from "@/components/I18nProvider";
+import { setLocale } from "@/lib/i18n/locales";
+
+describe("translated login page", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.signInWithPassword.mockResolvedValue(null);
+    mocks.resetPasswordForEmail.mockResolvedValue({ error: null });
+    setLocale("en");
+    window.localStorage.clear();
+  });
+
+  it("renders English headings, fields and password-recovery flow by default", () => {
+    render(
+      <I18nProvider>
+        <LoginPage />
+      </I18nProvider>,
+    );
+
+    expect(screen.getByText("Sign in")).toBeInTheDocument();
+    expect(screen.getByLabelText("Email")).toBeInTheDocument();
+    expect(screen.getByText("Forgot password?")).toBeInTheDocument();
+  });
+
+  it("translates headings, form labels and runtime messages after a language switch", async () => {
+    render(
+      <I18nProvider>
+        <LoginPage />
+      </I18nProvider>,
+    );
+
+    fireEvent.change(screen.getByLabelText("Select language"), { target: { value: "fr" } });
+
+    expect(screen.getByText("Connexion")).toBeInTheDocument();
+    expect(screen.getByText("Portail de coordination sécurisé")).toBeInTheDocument();
+    expect(screen.getByLabelText("E-mail")).toBeInTheDocument();
+    expect(screen.getByText("Mot de passe oublié ?")).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("E-mail"), { target: { value: "donor@example.com" } });
+    fireEvent.change(screen.getByLabelText("Mot de passe"), { target: { value: "secret" } });
+    fireEvent.click(screen.getByRole("button", { name: "Se connecter avec Supabase" }));
+
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        "Échec de la connexion. Vérifiez votre e-mail et votre mot de passe.",
+      ),
+    );
+  });
+
+  it("translates the password-recovery form in Kinyarwanda", () => {
+    window.localStorage.setItem("bdr_locale", "rw");
+    render(
+      <I18nProvider>
+        <LoginPage />
+      </I18nProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Wibagiwe ijambobanga?" }));
+    expect(screen.getByLabelText("Imeyli yo gusimbuza ijambobanga")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ohereza ubutumwa bwo gusimbuza ijambobanga" })).toBeInTheDocument();
+  });
+});

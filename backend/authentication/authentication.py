@@ -1,5 +1,6 @@
 import logging
 
+from django.utils.translation import gettext as _
 from rest_framework.authentication import BaseAuthentication, get_authorization_header
 from rest_framework.exceptions import AuthenticationFailed, PermissionDenied
 
@@ -49,7 +50,7 @@ class SupabaseJWTAuthentication(BaseAuthentication):
                     "auth_header_parts": len(parts),
                 },
             )
-            raise AuthenticationFailed("Authorization header must use the Bearer scheme.")
+            raise AuthenticationFailed(str(_("Authorization header must use the Bearer scheme.")))
 
         try:
             token = parts[1].decode("ascii")
@@ -58,7 +59,9 @@ class SupabaseJWTAuthentication(BaseAuthentication):
                 "Authentication failed: undecodable Authorization token",
                 extra={"auth_path": request.path, "auth_method": request.method, "auth_request_id": request_id},
             )
-            raise AuthenticationFailed("Authorization token contains invalid characters.") from exc
+            raise AuthenticationFailed(
+                str(_("Authorization token contains invalid characters."))
+            ) from exc
 
         # The middleware may already have verified this token for RLS claims.
         verified = getattr(request, "verified_token", None)
@@ -74,7 +77,7 @@ class SupabaseJWTAuthentication(BaseAuthentication):
         user = get_app_user(verified.subject)
         if user is None:
             raise PermissionDenied(
-                "No registry profile is linked to this account. Contact an administrator."
+                str(_("No registry profile is linked to this account. Contact an administrator."))
             )
 
         return user, verified

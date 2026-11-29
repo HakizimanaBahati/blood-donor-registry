@@ -8,26 +8,29 @@ import { AppShell } from "@/components/AppShell";
 import { DonorTable } from "@/components/DonorTable";
 import { Pagination } from "@/components/Pagination";
 import { useAuth } from "@/components/AuthProvider";
+import { useI18n } from "@/components/I18nProvider";
 import { EmptyState, ErrorState, LoadingState } from "@/components/StateViews";
 import { useAsync } from "@/hooks/useAsync";
 import { BLOOD_TYPES } from "@/lib/constants";
+import type { TranslationKey } from "@/lib/i18n";
 import { listDonors } from "@/services/donors";
 
 const PAGE_SIZE = 10;
 
-const ORDERING_OPTIONS = [
-  { value: "name", label: "Name (A–Z)" },
-  { value: "-name", label: "Name (Z–A)" },
-  { value: "blood_type", label: "Blood type (A–Z)" },
-  { value: "-eligibility", label: "Eligibility first" },
-  { value: "eligibility", label: "Ineligible first" },
-  { value: "-last_donation", label: "Recent donation first" },
-  { value: "-created_at", label: "Newly registered first" },
+const ORDERING_OPTIONS: { value: string; label: TranslationKey }[] = [
+  { value: "name", label: "donors.sortNameAsc" },
+  { value: "-name", label: "donors.sortNameDesc" },
+  { value: "blood_type", label: "donors.sortBloodType" },
+  { value: "-eligibility", label: "donors.sortEligibleFirst" },
+  { value: "eligibility", label: "donors.sortIneligibleFirst" },
+  { value: "-last_donation", label: "donors.sortRecentDonation" },
+  { value: "-created_at", label: "donors.sortNewlyRegistered" },
 ];
 
 function DonorsContent() {
   const searchParams = useSearchParams();
   const { profile } = useAuth();
+  const { t, formatNumber } = useI18n();
   const isAdmin = profile?.role === "admin";
 
   const initialEligible = searchParams.get("eligible");
@@ -61,15 +64,15 @@ function DonorsContent() {
 
   return (
     <AppShell
-      title="Donors"
-      description="Search the registry and review server-computed eligibility. Contact details for ineligible donors are hidden from hospital staff."
+      title={t("donors.title")}
+      description={t("donors.description")}
       actions={
         isAdmin ? (
           <Link
             href="/donors/new"
             className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700"
           >
-            Add donor
+            {t("donors.addDonor")}
           </Link>
         ) : null
       }
@@ -78,20 +81,20 @@ function DonorsContent() {
         <div className="grid gap-3 md:grid-cols-4">
           <div className="md:col-span-2">
             <label htmlFor="donor-search" className="block text-xs font-semibold text-slate-600">
-              Search name {isAdmin ? "or phone" : ""}
+              {isAdmin ? t("donors.searchNameOrPhone") : t("donors.searchName")}
             </label>
             <input
               id="donor-search"
               type="search"
               value={searchInput}
               onChange={(event) => setSearchInput(event.target.value)}
-              placeholder="Start typing…"
+              placeholder={t("donors.searchPlaceholder")}
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
             />
           </div>
           <div>
             <label htmlFor="blood-type" className="block text-xs font-semibold text-slate-600">
-              Blood type
+              {t("donors.bloodType")}
             </label>
             <select
               id="blood-type"
@@ -99,7 +102,7 @@ function DonorsContent() {
               onChange={(event) => setBloodType(event.target.value)}
               className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
             >
-              <option value="">All types</option>
+              <option value="">{t("common.allTypes")}</option>
               {BLOOD_TYPES.map((type) => (
                 <option key={type} value={type}>
                   {type}
@@ -109,7 +112,7 @@ function DonorsContent() {
           </div>
           <div>
             <label htmlFor="eligible" className="block text-xs font-semibold text-slate-600">
-              Eligibility
+              {t("donors.eligibility")}
             </label>
             <select
               id="eligible"
@@ -119,14 +122,14 @@ function DonorsContent() {
               }
               className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
             >
-              <option value="">Any</option>
-              <option value="true">Eligible only</option>
-              <option value="false">Not eligible</option>
+              <option value="">{t("common.any")}</option>
+              <option value="true">{t("donors.eligibleOnly")}</option>
+              <option value="false">{t("donors.notEligible")}</option>
             </select>
           </div>
           <div className="md:col-span-1">
             <label htmlFor="ordering" className="block text-xs font-semibold text-slate-600">
-              Sort by
+              {t("donors.sortBy")}
             </label>
             <select
               id="ordering"
@@ -136,7 +139,7 @@ function DonorsContent() {
             >
               {ORDERING_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {option.label}
+                  {t(option.label)}
                 </option>
               ))}
             </select>
@@ -144,21 +147,27 @@ function DonorsContent() {
         </div>
       </section>
 
-      {result.loading ? <LoadingState label="Loading donors…" /> : null}
+      {result.loading ? <LoadingState label={t("donors.loading")} /> : null}
       {result.error ? <ErrorState message={result.error} onRetry={result.reload} /> : null}
 
       {!result.loading && !result.error && result.data ? (
         <div className="space-y-5">
           <p className="text-sm text-slate-500">
-            {result.data.count} donor{result.data.count === 1 ? "" : "s"} found
-            {hasFilters ? " with the current filters" : ""}.
+            {hasFilters
+              ? t(result.data.count === 1 ? "donors.foundFilteredOne" : "donors.foundFilteredOther", {
+                  count: formatNumber(result.data.count),
+                })
+              : t(result.data.count === 1 ? "donors.foundOne" : "donors.foundOther", {
+                  count: formatNumber(result.data.count),
+                })}
+            .
           </p>
           {result.data.results.length ? (
             <DonorTable donors={result.data.results} />
           ) : (
             <EmptyState
-              title="No donors match these filters"
-              description="Try a different blood type, clear the search, or change the eligibility filter."
+              title={t("donors.emptyTitle")}
+              description={t("donors.emptyDescription")}
             />
           )}
           <Pagination
@@ -174,8 +183,9 @@ function DonorsContent() {
 }
 
 export default function DonorsPage() {
+  const { t } = useI18n();
   return (
-    <Suspense fallback={<LoadingState label="Loading donor registry…" />}>
+    <Suspense fallback={<LoadingState label={t("donors.loadingPage")} />}>
       <DonorsContent />
     </Suspense>
   );

@@ -1,0 +1,195 @@
+# Translations for the Blood Donor Registry.
+# Language: rw
+# Generated from source strings; keep in sync with gettext calls.
+msgid ""
+msgstr ""
+"Project-Id-Version: Blood Donor Registry\n"
+"Language: rw\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: donors/serializers.py:112
+msgid "A donor with this phone number already exists."
+msgstr "Hari umuteranku ufite iyi nomero ya telefoni."
+
+#: authentication/jwt.py:244
+msgid "Access token has an invalid audience"
+msgstr "Talisimu yo kwinjira ifite ubwumvikane butari bwo"
+
+#: authentication/jwt.py:252
+msgid "Access token has an invalid issuer"
+msgstr "Talisimu yo kwinjira ifite uwayikoreye utemewe"
+
+#: authentication/jwt.py:296
+msgid "Access token has an invalid subject"
+msgstr "Talisimu yo kwinjira ifite umuntu utari we"
+
+#: authentication/jwt.py:236
+msgid "Access token has expired"
+msgstr "Talisimu yo kwinjira yagiye igihe"
+
+#: authentication/jwt.py:179
+msgid "Access token is malformed"
+msgstr "Talisimu yo kwinjira yangiritse"
+
+#: authentication/jwt.py:169
+msgid "Access token is missing"
+msgstr "Nta talisimu yo kwinjira yatanzwe"
+
+#: authentication/jwt.py:260
+msgid "Access token signature is invalid"
+msgstr "Umusinya wa talisimu yo kwinjira ntabwo ukore"
+
+#: authentication/jwt.py:191
+msgid "Access token uses an unsupported signing algorithm"
+msgstr "Talisimu yo kwinjira ikoresha uburyo bwo gusinya butemewe"
+
+#: authentication/jwt.py:268
+msgid "Access token verification failed"
+msgstr "Kugenzura talisimu yo kwinjira ntibikunze"
+
+#: authentication/jwt.py:276
+#: authentication/jwt.py:284
+msgid "Access token verification is temporarily unavailable"
+msgstr "Kugenzura talisimu yo kwinjira ntibikora kuri ubu"
+
+#: requests_app/serializers.py:111
+msgid "Administrators must specify a hospital_id."
+msgstr "Abayobozi bagomba kwerekana hospital_id."
+
+#: common/errors.py:31
+msgid "An unexpected error occurred. Please try again later."
+msgstr "Habaye ikibazo kitari cyitezwe. Ongera ugerageze nyuma."
+
+#: authentication/jwt.py:138
+msgid "Asymmetric token verification is not configured"
+msgstr "Kugenzura talisimu mu buryo budasimmetrike ntibyashyizweho"
+
+#: common/errors.py:49
+#: common/errors.py:65
+msgid "Authentication is required or the supplied token is invalid."
+msgstr "Birakenewe kwinjira cyangwa talisimu yatanzwe ntiyemewe."
+
+#: authentication/permissions.py:8
+msgid "Authentication is required."
+msgstr "Birakenewe kwinjira."
+
+#: authentication/authentication.py:53
+msgid "Authorization header must use the Bearer scheme."
+msgstr "Umutwe w'uburenganzira ugomba gukoresha uburyo bwa Bearer."
+
+#: authentication/authentication.py:63
+msgid "Authorization token contains invalid characters."
+msgstr "Talisimu y'uburenganzira irimo inyuguti zitemewe."
+
+#: authentication/dev_login.py:33
+msgid "Choose admin, hospital1 or hospital2."
+msgstr "Hitamo admin, hospital1 cyangwa hospital2."
+
+#: authentication/dev_login.py:29
+msgid "Development login is disabled in production."
+msgstr "Kwinjira mu igerageza birabujijwe mu bikorwa nyabyo."
+
+#: authentication/views.py:28
+msgid "Django has no server-side session to destroy. Call supabase.auth.signOut() in the frontend and discard the access token."
+msgstr "Django nta sesiyo yo kuri server ifite yo gusenya. Hamagara supabase.auth.signOut() muri frontend kandi ukure talisimu yo kwinjira."
+
+#: donors/services.py:65
+msgid "Eligible under the 90-day registry rule. Clinical screening still required."
+msgstr "Yujuje ibisabwa n'itegeko ry'iminsi 90 rya rejisitiri. Ubugenzuzi bwa muganga buracyakenewe."
+
+#: donors/serializers.py:89
+msgid "Enter a valid phone number (digits, spaces, +, -, brackets; 7-36 characters)."
+msgstr "Andika nomero ya telefoni yemewe (imibare, imyanya, +, -, udukoni; inyuguti 7 kugeza 36)."
+
+#: authentication/jwt.py:223
+msgid "HS256 token verification is not configured"
+msgstr "Kugenzura talisimu za HS256 ntibyashyizweho"
+
+#: requests_app/serializers.py:97
+msgid "Hospital accounts may only create or modify requests for their own hospital."
+msgstr "Konti z'ibitaro zishobora gukora cyangwa guhindura ibyifuzo by'ibitaro byazo gusa."
+
+#: hospitals/serializers.py:22
+msgid "Hospital name must contain at least 2 characters."
+msgstr "Izina ry'ibitaro rigomba kuba nibura inyuguti 2."
+
+#: donors/views.py:39
+msgid "Invalid blood type. Use one of: %(types)s."
+msgstr "Ubwoko bw'amaraso ntibwemewe. Koresha kimwe muri: %(types)s."
+
+#: donors/serializers.py:119
+msgid "Last donation date cannot be in the future."
+msgstr "Itariki y'ikigeranyo cya nyuma ntishobora kuba iy'ejo hazaza."
+
+#: donors/serializers.py:80
+msgid "Name must contain at least 2 characters."
+msgstr "Izina rigomba kuba nibura inyuguti 2."
+
+#: donors/services.py:49
+msgid "No donation history recorded. Eligible for preliminary registry screening; clinical screening still required."
+msgstr "Nta mateka y'ikigeranyo yanditswe. Yujuje ibisabwa by'ibanze bya rejisitiri; ubugenzuzi bwa muganga buracyakenewe."
+
+#: authentication/authentication.py:80
+msgid "No registry profile is linked to this account. Contact an administrator."
+msgstr "Nta mwirondoro wa rejisitiri uhuye n'iyi konti. Vugana n'umuyobozi."
+
+#: common/errors.py:45
+msgid "The request contains invalid data."
+msgstr "Icyifuzo kirimo amakosa."
+
+#: common/errors.py:73
+#: common/errors.py:81
+msgid "The request could not be processed."
+msgstr "Icyifuzo ntikishobora gutunganywa."
+
+#: common/errors.py:57
+#: common/errors.py:61
+msgid "The requested resource does not exist."
+msgstr "Ikintu wavuze ntikibaho."
+
+#: authentication/permissions.py:16
+msgid "This action is restricted to administrators."
+msgstr "Iyi nshingano ibujijwe abayobozi gusa."
+
+#: authentication/permissions.py:24
+msgid "This action is restricted to hospital accounts."
+msgstr "Iyi nshingano ibujijwe konti z'ibitaro gusa."
+
+#: common/errors.py:41
+#: common/exceptions.py:9
+msgid "This donor is not eligible to donate yet."
+msgstr "Uyu muteranku ntarujuje ibisabwa byo guteranka."
+
+#: donors/services.py
+msgid "This donor is not eligible to donate yet. Please wait %(count)s more %(unit)s."
+msgstr "Uyu muteranku ntarujuje ibisabwa byo guteranka. Tegereza andi %(count)s %(unit)s."
+
+#: donors/services.py
+msgid "This donor is not eligible yet. Please wait %(count)s more %(unit)s."
+msgstr "Uyu muteranku ntarujuje ibisabwa. Tegereza andi %(count)s %(unit)s."
+
+#: requests_app/serializers.py:90
+msgid "Units must be greater than zero."
+msgstr "Ibice bigomba kurenga zeru."
+
+#: authentication/jwt.py:198
+msgid "Unsigned access tokens are not accepted"
+msgstr "Talisimu yo kwinjira itarimo umusinya ntemerewe"
+
+#: donors/views.py:50
+msgid "Use true or false."
+msgstr "Koresha true cyangwa false."
+
+#: common/errors.py:53
+#: common/errors.py:69
+msgid "You do not have permission to perform this action."
+msgstr "Nta burenganzira ufite bwo gukora iyi nshingano."
+
+#: donors/services.py:32
+msgid "day"
+msgid_plural "days"
+msgstr[0] "umunsi"
+msgstr[1] "iminsi"

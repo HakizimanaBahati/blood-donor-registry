@@ -12,11 +12,11 @@ msgstr ""
 
 #: donors/serializers.py:112
 msgid "A donor with this phone number already exists."
-msgstr "Un donateur avec ce numéro de téléphone existe déjà."
+msgstr "Un donneur avec ce numéro de téléphone existe déjà."
 
 #: authentication/jwt.py:244
 msgid "Access token has an invalid audience"
-msgstr "Le jeton d'accès a un public cible invalide"
+msgstr "Le jeton d'accès a une audience invalide"
 
 #: authentication/jwt.py:252
 msgid "Access token has an invalid issuer"
@@ -94,11 +94,11 @@ msgstr "La connexion de développement est désactivée en production."
 
 #: authentication/views.py:28
 msgid "Django has no server-side session to destroy. Call supabase.auth.signOut() in the frontend and discard the access token."
-msgstr "Django n'a aucune session côté serveur à détruire. Appelez supabase.auth.signOut() dans le frontend et supprimez le jeton d'accès."
+msgstr "Django n'a aucune session côté serveur à détruire. Appelez supabase.auth.signOut() côté client et abandonnez le jeton d'accès."
 
 #: donors/services.py:65
 msgid "Eligible under the 90-day registry rule. Clinical screening still required."
-msgstr "Éligible selon la règle du registre des 90 jours. Un contrôle clinique reste nécessaire."
+msgstr "Éligible selon la règle des 90 jours du registre. Un examen clinique reste nécessaire."
 
 #: donors/serializers.py:89
 msgid "Enter a valid phone number (digits, spaces, +, -, brackets; 7-36 characters)."
@@ -118,7 +118,7 @@ msgstr "Le nom de l'hôpital doit contenir au moins 2 caractères."
 
 #: donors/views.py:39
 msgid "Invalid blood type. Use one of: %(types)s."
-msgstr "Type sanguin invalide. Utilisez l'un des suivants : %(types)s."
+msgstr "Groupe sanguin invalide. Utilisez l'un des groupes suivants : %(types)s."
 
 #: donors/serializers.py:119
 msgid "Last donation date cannot be in the future."
@@ -130,7 +130,7 @@ msgstr "Le nom doit contenir au moins 2 caractères."
 
 #: donors/services.py:49
 msgid "No donation history recorded. Eligible for preliminary registry screening; clinical screening still required."
-msgstr "Aucun antécédent de don enregistré. Éligible à un premier contrôle du registre ; un contrôle clinique reste nécessaire."
+msgstr "Aucun antécédent de don enregistré. Éligible au contrôle préliminaire du registre ; un examen clinique reste nécessaire."
 
 #: authentication/authentication.py:80
 msgid "No registry profile is linked to this account. Contact an administrator."
@@ -161,15 +161,15 @@ msgstr "Cette action est réservée aux comptes hospitaliers."
 #: common/errors.py:41
 #: common/exceptions.py:9
 msgid "This donor is not eligible to donate yet."
-msgstr "Ce donateur n'est pas encore éligible pour donner."
+msgstr "Ce donneur n'est pas encore autorisé à donner."
 
 #: donors/services.py
 msgid "This donor is not eligible to donate yet. Please wait %(count)s more %(unit)s."
-msgstr "Ce donateur n'est pas encore éligible pour donner. Veuillez attendre encore %(count)s %(unit)s."
+msgstr "Ce donneur n'est pas encore autorisé à donner. Veuillez attendre encore %(count)s %(unit)s."
 
 #: donors/services.py
 msgid "This donor is not eligible yet. Please wait %(count)s more %(unit)s."
-msgstr "Ce donateur n'est pas encore éligible. Veuillez attendre encore %(count)s %(unit)s."
+msgstr "Ce donneur n'est pas encore éligible. Veuillez attendre encore %(count)s %(unit)s."
 
 #: requests_app/serializers.py:90
 msgid "Units must be greater than zero."

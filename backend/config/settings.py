@@ -62,8 +62,13 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
-    "django.middleware.common.CommonMiddleware",
+    # LocaleMiddleware must run before CommonMiddleware so a language is active
+    # when URLs are resolved. SessionMiddleware is deliberately not installed:
+    # this API is stateless (Supabase JWT auth, no request.session usage and no
+    # django_session table in the Supabase schema), and Django 6.1 negotiates
+    # language from the bdr_locale cookie and Accept-Language without sessions.
     "django.middleware.locale.LocaleMiddleware",
+    "django.middleware.common.CommonMiddleware",
     "authentication.middleware.SupabaseClaimsMiddleware",
 ]
 

@@ -12,7 +12,10 @@ bookmarks, tests and API clients keep their current behaviour.
   language never logs the user out and never triggers a page reload.
 - **Frontend dictionaries are typed.** `frontend/lib/i18n/en.ts` is the source
   of truth for `TranslationKey`; `rw.ts` and `fr.ts` must match its shape.
-  Missing keys fall back to English at runtime.
+  Missing keys fall back to English at runtime. Count-dependent strings use
+  nested `one` / `other` keys and `tp()` (French treats `0` as singular).
+- **Terminology is tracked** in [`TRANSLATION_TERMINOLOGY.md`](TRANSLATION_TERMINOLOGY.md),
+  including items that still need a fluent Kinyarwanda medical-language reviewer.
 - **Backend translations use Django gettext.** English msgids stay in source;
   `backend/locale/{rw,fr}/LC_MESSAGES/django.po` hold the translations and the
   compiled `.mo` files are committed so no build step is required at deploy time.
@@ -30,16 +33,20 @@ auth-callback and reset-password pages.
 On selection, `frontend/lib/i18n/locales.ts`:
 
 1. stores the locale in `localStorage` under `bdr_locale`;
-2. writes a non-HTTP-only `bdr_locale` cookie (`SameSite=Lax`, one year) so the
-   Django API can read it too;
+2. writes a non-HTTP-only `bdr_locale` cookie (`SameSite=Lax`, one year) as a
+   **same-origin best effort** — a cookie set on the Vercel domain is not sent
+   to the Render API, so it is never relied on for cross-origin requests;
 3. updates `<html lang>` and the module-level locale store;
 4. notifies React via `subscribeLocale` (no `window.location` change).
 
 `I18nProvider` uses `useSyncExternalStore(subscribeLocale, getLocale,
 getServerLocale)`. During hydration React uses the English server snapshot,
 then `restoreLocale()` applies the stored preference. This avoids hydration
-mismatches while restoring the choice on later visits. The provider also
-updates `document.title` and the `<meta name="description">` content.
+mismatches while restoring the choice on later visits. `getLocale()` also reads
+the stored value once on demand, so requests started before that effect (for
+example the initial profile fetch) still send the correct language. The
+provider updates `document.title` and the `<meta name="description">` content;
+the server-rendered metadata comes from the same English dictionary keys.
 
 `useI18n()` returns English when called outside `I18nProvider`, keeping
 isolated component tests simple. Its `formatDate`, `formatNumber`, `tp` (plural)
@@ -49,8 +56,13 @@ and `badgeLabel`/`statusLabel` helpers use the active locale.
 
 `backend/config/settings.py` enables `LocaleMiddleware`, declares
 `LANGUAGES = [en, rw, fr]`, sets `LOCALE_PATHS` to `backend/locale`, and uses
-the `bdr_locale` cookie name. Django therefore resolves the request language in
-this order: URL prefix (none used here) → session → `bdr_locale` cookie →
+the `bdr_locale` cookie name. `LocaleMiddleware` is deliberately placed
+**before** `CommonMiddleware` so a language is active during URL resolution.
+`SessionMiddleware` is not installed: the API is stateless (Supabase JWT auth,
+no `request.session` usage, no `django_session` table in the Supabase schema),
+and Django 6.1 negotiates locale without session data. No session-based
+authentication was introduced. Django therefore resolves the request language
+in this order: URL prefix (none used here) → `bdr_locale` cookie →
 `Accept-Language` header → `LANGUAGE_CODE` (`en`).
 
 `frontend/lib/api.ts` sends `Accept-Language` on every request:
@@ -97,8 +109,10 @@ also supplies its plural rule (`nplurals=2; plural=(n != 1);`) and the
 ## Deployment notes
 
 - No new runtime dependency, database column or environment variable is
-  required. `Accept-Language` is sent by the frontend; the cookie is written by
-  the browser, so no API CORS credential change is needed.
+  required. `Accept-Language` is sent by the frontend and is the authoritative
+  channel when the frontend and API are on different domains; the cookie is
+  written by the browser and is only useful for same-origin requests. No API
+  CORS credential change is needed.
 - Because `bdr_locale` is readable by JavaScript, it must not be used for
   authentication or authorisation; it selects presentation language only.
   `LANGUAGE_COOKIE_HTTPONLY=False` is deliberate.

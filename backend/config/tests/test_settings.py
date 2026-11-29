@@ -218,6 +218,37 @@ class SecuritySettingsTests(SimpleTestCase):
         self.assertEqual(loaded["JWT_ALGORITHMS"], ("HS256", "RS256", "ES256"))
 
 
+class MiddlewareOrderTests(SimpleTestCase):
+    """Django locale middleware ordering, without adding session authentication."""
+
+    LOCALE = "django.middleware.locale.LocaleMiddleware"
+    COMMON = "django.middleware.common.CommonMiddleware"
+    SECURITY = "django.middleware.security.SecurityMiddleware"
+    CORS = "corsheaders.middleware.CorsMiddleware"
+    CLAIMS = "authentication.middleware.SupabaseClaimsMiddleware"
+    SESSION = "django.contrib.sessions.middleware.SessionMiddleware"
+
+    def test_locale_middleware_runs_before_common_middleware(self):
+        middleware = _production_settings()["MIDDLEWARE"]
+        self.assertIn(self.LOCALE, middleware)
+        self.assertIn(self.COMMON, middleware)
+        self.assertLess(middleware.index(self.LOCALE), middleware.index(self.COMMON))
+
+    def test_cors_and_security_stay_ahead_of_locale_negotiation(self):
+        middleware = _production_settings()["MIDDLEWARE"]
+        self.assertLess(middleware.index(self.CORS), middleware.index(self.SECURITY))
+        self.assertLess(middleware.index(self.SECURITY), middleware.index(self.LOCALE))
+        self.assertEqual(middleware[-1], self.CLAIMS)
+
+    def test_no_session_middleware_is_introduced(self):
+        # The API is stateless: Supabase JWT auth only, no request.session usage
+        # and no django_session table in the Supabase schema. Django 6.1 does not
+        # read session data during locale negotiation, so session middleware is
+        # neither required nor safe to add here.
+        middleware = _production_settings()["MIDDLEWARE"]
+        self.assertNotIn(self.SESSION, middleware)
+
+
 class HealthEndpointTests(SimpleTestCase):
     def test_health_view_is_unauthenticated(self):
         self.assertEqual(HealthView.authentication_classes, [])

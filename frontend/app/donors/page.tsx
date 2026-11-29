@@ -30,7 +30,7 @@ const ORDERING_OPTIONS: { value: string; label: TranslationKey }[] = [
 function DonorsContent() {
   const searchParams = useSearchParams();
   const { profile } = useAuth();
-  const { t, formatNumber } = useI18n();
+  const { t, tp, formatNumber } = useI18n();
   const isAdmin = profile?.role === "admin";
 
   const initialEligible = searchParams.get("eligible");
@@ -153,14 +153,9 @@ function DonorsContent() {
       {!result.loading && !result.error && result.data ? (
         <div className="space-y-5">
           <p className="text-sm text-slate-500">
-            {hasFilters
-              ? t(result.data.count === 1 ? "donors.foundFilteredOne" : "donors.foundFilteredOther", {
-                  count: formatNumber(result.data.count),
-                })
-              : t(result.data.count === 1 ? "donors.foundOne" : "donors.foundOther", {
-                  count: formatNumber(result.data.count),
-                })}
-            .
+            {tp(hasFilters ? "donors.foundFiltered" : "donors.found", result.data.count, {
+              count: formatNumber(result.data.count),
+            })}
           </p>
           {result.data.results.length ? (
             <DonorTable donors={result.data.results} />

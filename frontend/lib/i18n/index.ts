@@ -19,7 +19,12 @@ type Leaves<T> = T extends string
 export type TranslationKey = Leaves<Dictionary>;
 
 /** Parent keys whose values contain `one` and `other` variants. */
-export type PluralTranslationKey = "format.day";
+export type PluralTranslationKey =
+  | "format.day"
+  | "donors.found"
+  | "donors.foundFiltered"
+  | "requests.found"
+  | "chart.tooltipDonors";
 
 export const dictionaries: Record<Locale, Dictionary> = { en, rw, fr };
 

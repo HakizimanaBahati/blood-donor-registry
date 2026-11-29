@@ -29,9 +29,33 @@ export function isLocale(value: unknown): value is Locale {
  * the active language to Django without prop drilling.
  */
 let activeLocale: Locale = DEFAULT_LOCALE;
+let storageChecked = false;
 const listeners = new Set<() => void>();
 
+function readStoredLocale(): Locale | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const stored = window.localStorage.getItem(LOCALE_STORAGE_KEY);
+    return isLocale(stored) ? stored : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * API calls can start before React's restoreLocale() effect runs (for example
+ * AuthProvider's initial profile fetch). Read the stored preference once on
+ * demand so those cross-origin requests already carry the right language.
+ * getServerLocale() stays English, keeping SSR/hydration deterministic.
+ */
+function ensureStoredLocaleLoaded(): void {
+  if (storageChecked || typeof window === "undefined") return;
+  storageChecked = true;
+  activeLocale = readStoredLocale() ?? activeLocale;
+}
+
 export function getLocale(): Locale {
+  ensureStoredLocaleLoaded();
   return activeLocale;
 }
 
@@ -50,8 +74,9 @@ function persist(locale: Locale): void {
   if (typeof window === "undefined") return;
   try {
     window.localStorage.setItem(LOCALE_STORAGE_KEY, locale);
-    // Sent to Django as a fallback when the JS-driven Accept-Language header
-    // is not available (e.g. a direct browser request to the API host).
+    // Best-effort for same-origin API requests only. A cookie written on the
+    // Vercel domain is not visible to the Render API; Accept-Language is the
+    // authoritative cross-origin channel and is sent on every api.ts request.
     document.cookie = `${LOCALE_COOKIE_NAME}=${locale}; path=/; max-age=31536000; samesite=lax`;
     document.documentElement.lang = locale;
   } catch {
@@ -60,7 +85,9 @@ function persist(locale: Locale): void {
 }
 
 export function setLocale(locale: Locale): void {
-  if (!isLocale(locale) || locale === activeLocale) {
+  storageChecked = true;
+  if (!isLocale(locale)) return;
+  if (locale === activeLocale) {
     persist(locale);
     return;
   }
@@ -72,17 +99,14 @@ export function setLocale(locale: Locale): void {
 /** Restore the stored preference on the client after hydration. */
 export function restoreLocale(): void {
   if (typeof window === "undefined") return;
-  let stored: string | null = null;
-  try {
-    stored = window.localStorage.getItem(LOCALE_STORAGE_KEY);
-  } catch {
-    // Ignore storage access failures.
-  }
-  if (isLocale(stored)) {
-    setLocale(stored);
-    return;
-  }
+  storageChecked = true;
+  const stored = readStoredLocale();
+  const changed = stored !== null && stored !== activeLocale;
+  if (stored) activeLocale = stored;
   persist(activeLocale);
+  // A lazy getLocale() call may already have applied the stored value before
+  // this effect ran; notify anyway so React can converge on the same locale.
+  if (changed) listeners.forEach((listener) => listener());
 }
 
 export function acceptLanguage(locale: Locale): string {

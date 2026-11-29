@@ -132,7 +132,7 @@ function LoginForm() {
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-rose-500"
-                placeholder="you@example.com"
+                placeholder={t("login.emailPlaceholder")}
               />
             </div>
             <div>
@@ -188,7 +188,7 @@ function LoginForm() {
                   value={forgotEmail}
                   onChange={(event) => setForgotEmail(event.target.value)}
                   className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-rose-500"
-                  placeholder="you@example.com"
+                  placeholder={t("login.emailPlaceholder")}
                 />
               </div>
               {forgotMessage ? (

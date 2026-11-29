@@ -72,6 +72,7 @@ const en = {
   },
   login: {
     portalSubtitle: "Secure coordination portal",
+    emailPlaceholder: "you@example.com",
     title: "Sign in",
     description: "Use your Supabase account. Roles and permissions are resolved by the API.",
     checkingSession: "Checking your session…",
@@ -183,10 +184,11 @@ const en = {
     notEligible: "Not eligible",
     loading: "Loading donors…",
     loadingPage: "Loading donor registry…",
-    foundOne: "{count} donor found",
-    foundOther: "{count} donors found",
-    foundFilteredOne: "{count} donor found with the current filters",
-    foundFilteredOther: "{count} donors found with the current filters",
+    found: { one: "{count} donor found.", other: "{count} donors found." },
+    foundFiltered: {
+      one: "{count} donor found with the current filters.",
+      other: "{count} donors found with the current filters.",
+    },
     emptyTitle: "No donors match these filters",
     emptyDescription: "Try a different blood type, clear the search, or change the eligibility filter.",
   },
@@ -229,8 +231,7 @@ const en = {
       "Admins see all requests; hospital accounts only see requests belonging to their own hospital.",
     newRequest: "New request",
     loading: "Loading requests…",
-    foundOne: "{count} request in scope.",
-    foundOther: "{count} requests in scope.",
+    found: { one: "{count} request in scope.", other: "{count} requests in scope." },
     emptyTitle: "No requests yet",
     emptyDescription: "Create the first blood request for your hospital.",
   },
@@ -349,7 +350,7 @@ const en = {
   chart: {
     ariaLabel: "Donors per blood type bar chart",
     tooltipLabel: "Donors",
-    tooltipDonors: "{count} donors",
+    tooltipDonors: { one: "{count} donor", other: "{count} donors" },
   },
   errors: {
     generic: "Something went wrong. Please try again.",

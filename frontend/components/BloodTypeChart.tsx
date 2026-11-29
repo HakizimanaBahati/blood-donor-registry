@@ -15,7 +15,7 @@ import { BLOOD_TYPES } from "@/lib/constants";
 import type { DonorsByBloodType } from "@/types";
 
 export function BloodTypeChart({ data }: { data: DonorsByBloodType }) {
-  const { t, formatNumber } = useI18n();
+  const { t, tp, formatNumber } = useI18n();
   const chartData = BLOOD_TYPES.map((type) => ({ type, donors: data[type] ?? 0 }));
 
   return (
@@ -34,7 +34,9 @@ export function BloodTypeChart({ data }: { data: DonorsByBloodType }) {
             cursor={{ fill: "#fff1f2" }}
             contentStyle={{ borderRadius: 12, border: "1px solid #e2e8f0" }}
             formatter={(value) => [
-              t("chart.tooltipDonors", { count: formatNumber(Number(value ?? 0)) }),
+              tp("chart.tooltipDonors", Number(value ?? 0), {
+                count: formatNumber(Number(value ?? 0)),
+              }),
               t("chart.tooltipLabel"),
             ]}
           />

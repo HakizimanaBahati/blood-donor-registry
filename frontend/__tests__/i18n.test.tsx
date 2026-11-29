@@ -3,6 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { I18nProvider, useI18n } from "@/components/I18nProvider";
 import { LanguageSelector } from "@/components/LanguageSelector";
+import {
+  translate,
+  translateForLocale,
+  translatePluralForLocale,
+  type Dictionary,
+} from "@/lib/i18n";
 import { LOCALE_STORAGE_KEY, setLocale, subscribeLocale } from "@/lib/i18n/locales";
 
 function I18nProbe() {
@@ -97,5 +103,28 @@ describe("internationalization state", () => {
     act(() => setLocale("rw"));
     expect(listener).toHaveBeenCalledTimes(1);
     unsubscribe();
+  });
+});
+
+describe("dictionary fallback and plural selection", () => {
+  it("falls back to English when a translated key is missing", () => {
+    expect(translate({} as Dictionary, "common.appName")).toBe("Blood Donor Registry");
+  });
+
+  it("selects Kinyarwanda and French dictionaries explicitly", () => {
+    expect(translateForLocale("rw", "common.donor")).toBe("Umuteranku");
+    expect(translateForLocale("fr", "common.donor")).toBe("Donneur");
+  });
+
+  it("uses the French singular form for zero as well as one", () => {
+    expect(translatePluralForLocale("fr", "donors.found", 0)).toBe("0 donneur trouvé.");
+    expect(translatePluralForLocale("fr", "donors.found", 1)).toBe("1 donneur trouvé.");
+    expect(translatePluralForLocale("fr", "donors.found", 2)).toBe("2 donneurs trouvés.");
+  });
+
+  it("uses the Kinyarwanda plural form for zero and keeps placeholders", () => {
+    expect(translatePluralForLocale("rw", "donors.found", 0)).toBe("0 abateranku babonetse.");
+    expect(translatePluralForLocale("rw", "donors.found", 1)).toBe("1 umuteranku wabonetse.");
+    expect(translatePluralForLocale("rw", "chart.tooltipDonors", 3)).toBe("3 abateranku");
   });
 });

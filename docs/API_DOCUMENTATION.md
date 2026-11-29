@@ -12,6 +12,18 @@ The token's signature, algorithm (`HS256` / `RS256` / `ES256`), issuer, audience
 expiry are verified by Django. The application role is read from `public.profiles`
 using the verified `sub` claim — role claims inside the token are ignored.
 
+## Service endpoints
+
+These two anonymous endpoints do not read the database or return user data.
+
+| Method | Endpoint | Response |
+|---|---|---|
+| GET | `/` | `{"name":"Blood Donor Registry API","status":"ok","version":"1.0"}` |
+| GET | `/health` or `/health/` | `{"status":"ok"}` |
+
+`/health` is the Render health-check path; `/health/` is also accepted. Neither is a
+database readiness probe.
+
 ## Error envelope
 
 All errors use the same shape:

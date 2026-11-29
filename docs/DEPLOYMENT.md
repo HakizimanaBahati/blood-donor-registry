@@ -123,7 +123,9 @@ Do not use guessed domains or wildcard CORS/redirects.
    frontend. The local branch/commit may differ from the production branch.
 2. Configure and deploy the Render service. Confirm the service is live, then request
    `https://blood-donor-registry-pkel.onrender.com/health`; expect HTTP 200 and
-   `{"status":"ok"}`. This verifies liveness only.
+   `{"status":"ok"}`. This verifies liveness only. Request `/` as well; expect HTTP 200
+   with `{"name":"Blood Donor Registry API","status":"ok","version":"1.0"}`. The trailing-slash
+   form `/health/` is also accepted.
 3. Configure and deploy the Vercel project. Confirm its deployment status is Ready and
    record its actual production domain.
 4. Apply exact origins and Supabase redirect settings as described above.

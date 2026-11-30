@@ -84,6 +84,27 @@ describe("API client", () => {
     expect(options.body).toBe('{"units":2}');
   });
 
+  it("reports a CORS/network fetch failure as a connectivity error, not a credential error", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new TypeError("Failed to fetch");
+      }),
+    );
+
+    try {
+      await apiRequest("/api/auth/me/", { token: "signed-jwt" });
+      throw new Error("Expected apiRequest to reject");
+    } catch (error) {
+      expect(error).toBeInstanceOf(ApiError);
+      expect((error as ApiError).status).toBe(0);
+      expect((error as ApiError).message).toBe(
+        "Cannot reach the API. Check that the Django server is running.",
+      );
+      expect((error as ApiError).message).not.toMatch(/email|password/i);
+    }
+  });
+
   it("surfaces the server's ineligible-donor message and code", async () => {
     vi.stubGlobal(
       "fetch",

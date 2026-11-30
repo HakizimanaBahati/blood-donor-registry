@@ -28,6 +28,8 @@ DUMMY_SECRET = "settings-fallback-test-placeholder"
 # Reserved example domains used only as configuration fixtures; these are not
 # Render, Vercel, or project deployment domains.
 CORS_ORIGIN = "https://frontend-cors.example.test"
+SECOND_CORS_ORIGIN = "https://frontend-cors-two.example.test"
+PRODUCTION_FRONTEND_ORIGIN = "https://blood-donor-registry-wheat.vercel.app"
 TRUSTED_ORIGIN_ONE = "https://frontend-one.example.test"
 TRUSTED_ORIGIN_TWO = "https://frontend-two.example.test"
 EXPLICIT_HOST = "api.example.test"
@@ -159,6 +161,30 @@ class SecuritySettingsTests(SimpleTestCase):
         self.assertFalse(loaded["CORS_ALLOW_CREDENTIALS"])
         self.assertEqual(loaded["CORS_ALLOWED_ORIGINS"], [CORS_ORIGIN])
         self.assertNotIn("*", loaded["CORS_ALLOWED_ORIGINS"])
+
+    def test_comma_separated_https_cors_origins_are_parsed_and_stripped(self):
+        loaded = _production_settings(
+            CORS_ALLOWED_ORIGINS=f" {PRODUCTION_FRONTEND_ORIGIN} , {SECOND_CORS_ORIGIN} "
+        )
+
+        self.assertEqual(
+            loaded["CORS_ALLOWED_ORIGINS"],
+            [PRODUCTION_FRONTEND_ORIGIN, SECOND_CORS_ORIGIN],
+        )
+        self.assertTrue(all(origin.startswith("https://") for origin in loaded["CORS_ALLOWED_ORIGINS"]))
+
+    def test_cors_preflight_contract_covers_frontend_requests(self):
+        loaded = _production_settings()
+
+        self.assertEqual(
+            set(loaded["CORS_ALLOW_METHODS"]),
+            {"DELETE", "GET", "OPTIONS", "PATCH", "POST", "PUT"},
+        )
+        allowed_headers = {header.lower() for header in loaded["CORS_ALLOW_HEADERS"]}
+        for header in ("accept", "accept-language", "authorization", "content-type"):
+            self.assertIn(header, allowed_headers)
+        self.assertNotIn("*", loaded["CORS_ALLOW_HEADERS"])
+        self.assertNotIn("*", loaded["CORS_ALLOW_METHODS"])
 
     def test_csrf_trusted_origins_come_only_from_explicit_environment(self):
         loaded = _production_settings(

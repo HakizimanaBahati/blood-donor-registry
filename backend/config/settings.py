@@ -158,6 +158,19 @@ CORS_ALLOWED_ORIGINS = [
     for origin in os.getenv("CORS_ALLOWED_ORIGINS", "http://localhost:3000").split(",")
     if origin.strip()
 ]
+# Keep the allowed methods/headers explicit. Accept-Language is normally a
+# CORS-safelisted request header, but the frontend sends it on every API call,
+# so include it here to make the preflight contract unambiguous.
+CORS_ALLOW_METHODS = ["DELETE", "GET", "OPTIONS", "PATCH", "POST", "PUT"]
+CORS_ALLOW_HEADERS = [
+    "accept",
+    "accept-language",
+    "authorization",
+    "content-type",
+    "user-agent",
+    "x-csrftoken",
+    "x-requested-with",
+]
 CORS_ALLOW_CREDENTIALS = False
 
 # ── CSRF / HTTPS hardening ────────────────────────────────────────────────────

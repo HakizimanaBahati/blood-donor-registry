@@ -46,6 +46,12 @@ function LoginForm() {
     }
   }, [status, profile, nextPath, router]);
 
+  // Keep the provider's specific error (for example, a CORS/network failure
+  // from /api/auth/me/) visible instead of replacing it with a credential hint.
+  useEffect(() => {
+    if (error && localError === "login.signInFailed") setLocalError(null);
+  }, [error, localError]);
+
   async function handlePasswordSignIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setBusy("password");

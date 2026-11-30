@@ -2,11 +2,62 @@ import type { EligibilityBadgeValue } from "@/lib/constants";
 
 export type Role = "admin" | "hospital";
 
+export type AccountStatus = "pending" | "approved" | "active" | "rejected" | "suspended";
+
 export interface Profile {
   id: string;
   full_name: string;
   role: Role;
   hospital_id: string | null;
+  status?: AccountStatus;
+}
+
+export interface AdminUser {
+  id: string;
+  full_name: string;
+  email: string | null;
+  phone: string | null;
+  role: Role | null;
+  status: AccountStatus;
+  hospital_id: string | null;
+  hospital_name: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface RegistrationPayload {
+  full_name: string;
+  email: string;
+  phone: string;
+  password: string;
+  password_confirm: string;
+}
+
+export interface RegistrationResponse {
+  message: string;
+  status: "pending";
+}
+
+export interface AdminAccountCreatePayload {
+  full_name: string;
+  email: string;
+  phone: string;
+  role: Role;
+  hospital_id: string | null;
+  status: "approved" | "active";
+}
+
+export type AdminAccountAction =
+  | "approve"
+  | "assign-role"
+  | "activate"
+  | "reject"
+  | "suspend"
+  | "reactivate";
+
+export interface AdminAccountActionPayload {
+  role?: Role;
+  hospital_id?: string | null;
 }
 
 export interface Donor {

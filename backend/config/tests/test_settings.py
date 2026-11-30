@@ -35,6 +35,8 @@ TRUSTED_ORIGIN_TWO = "https://frontend-two.example.test"
 EXPLICIT_HOST = "api.example.test"
 SECOND_HOST = "www.example.test"
 SUPABASE_URL = "https://project.example.supabase.co"
+DUMMY_SERVICE_KEY = "settings-fallback-test-placeholder-not-a-real-key"
+ADMIN_EMAILS = "admin@example.test,second-admin@example.test"
 
 _ENV_KEYS = (
     "DATABASE_URL",
@@ -45,6 +47,9 @@ _ENV_KEYS = (
     "CORS_ALLOWED_ORIGINS",
     "CSRF_TRUSTED_ORIGINS",
     "SUPABASE_URL",
+    "SUPABASE_SERVICE_ROLE_KEY",
+    "ADMIN_NOTIFICATION_EMAILS",
+    "FRONTEND_BASE_URL",
 )
 
 
@@ -80,6 +85,9 @@ def _production_settings(**overrides):
         "DJANGO_ALLOWED_HOSTS": EXPLICIT_HOST,
         "CORS_ALLOWED_ORIGINS": CORS_ORIGIN,
         "SUPABASE_URL": SUPABASE_URL,
+        "SUPABASE_SERVICE_ROLE_KEY": DUMMY_SERVICE_KEY,
+        "ADMIN_NOTIFICATION_EMAILS": ADMIN_EMAILS,
+        "FRONTEND_BASE_URL": CORS_ORIGIN,
     }
     values.update(overrides)
     return _load_settings(**values)
@@ -164,7 +172,8 @@ class SecuritySettingsTests(SimpleTestCase):
 
     def test_comma_separated_https_cors_origins_are_parsed_and_stripped(self):
         loaded = _production_settings(
-            CORS_ALLOWED_ORIGINS=f" {PRODUCTION_FRONTEND_ORIGIN} , {SECOND_CORS_ORIGIN} "
+            CORS_ALLOWED_ORIGINS=f" {PRODUCTION_FRONTEND_ORIGIN} , {SECOND_CORS_ORIGIN} ",
+            FRONTEND_BASE_URL=PRODUCTION_FRONTEND_ORIGIN,
         )
 
         self.assertEqual(
@@ -291,6 +300,38 @@ class ProductionConfigurationValidationTests(SimpleTestCase):
     def test_placeholder_supabase_url_is_rejected(self):
         with self.assertRaisesRegex(RuntimeError, "SUPABASE_URL"):
             _production_settings(SUPABASE_URL="https://example.supabase.co")
+
+    def test_missing_service_role_key_is_rejected(self):
+        with self.assertRaisesRegex(RuntimeError, "SUPABASE_SERVICE_ROLE_KEY"):
+            _production_settings(SUPABASE_SERVICE_ROLE_KEY="")
+
+    def test_missing_frontend_base_url_is_rejected(self):
+        with self.assertRaisesRegex(RuntimeError, "FRONTEND_BASE_URL"):
+            _production_settings(FRONTEND_BASE_URL="")
+
+    def test_http_frontend_base_url_is_rejected(self):
+        with self.assertRaisesRegex(RuntimeError, "FRONTEND_BASE_URL"):
+            _production_settings(FRONTEND_BASE_URL="http://frontend.example.test")
+
+    def test_local_frontend_base_url_is_rejected(self):
+        with self.assertRaisesRegex(RuntimeError, "FRONTEND_BASE_URL"):
+            _production_settings(FRONTEND_BASE_URL="https://localhost:3000")
+
+    def test_frontend_base_url_must_be_an_allowed_origin(self):
+        with self.assertRaisesRegex(RuntimeError, "CORS_ALLOWED_ORIGINS"):
+            _production_settings(FRONTEND_BASE_URL=SECOND_CORS_ORIGIN)
+
+    def test_admin_email_list_is_normalized(self):
+        loaded = _production_settings(ADMIN_NOTIFICATION_EMAILS=" Admin@Example.TEST , admin@example.test ")
+        self.assertEqual(loaded["ADMIN_NOTIFICATION_EMAILS"], ["admin@example.test"])
+
+    def test_empty_admin_email_list_is_rejected(self):
+        with self.assertRaisesRegex(RuntimeError, "ADMIN_NOTIFICATION_EMAILS"):
+            _production_settings(ADMIN_NOTIFICATION_EMAILS="")
+
+    def test_malformed_admin_email_is_rejected_without_echoing_it(self):
+        with self.assertRaisesRegex(RuntimeError, "position 2"):
+            _production_settings(ADMIN_NOTIFICATION_EMAILS="admin@example.test,not-an-email")
 
 
 class MiddlewareOrderTests(SimpleTestCase):

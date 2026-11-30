@@ -13,6 +13,7 @@ class MeView(APIView):
                 "id": str(user.id),
                 "full_name": user.full_name,
                 "role": user.role,
+                "status": user.status,
                 "hospital_id": str(user.hospital_id) if user.hospital_id else None,
             }
         )

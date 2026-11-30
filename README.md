@@ -5,8 +5,10 @@ hospital staff search donors, create blood requests and view analytics. Supabase
 PostgreSQL/Auth backs a Django REST Framework API, which a Next.js App Router dashboard
 consumes.
 
-> **Status:** Phases 1–7 are complete and locally verified. Database assertions, 132 Django
-> tests, 51 frontend tests, lint, type-check and production build all pass. The interface
+> **Status:** Phases 1–7 plus the registration/approval workflow are complete and locally
+> verified. Database assertions, 215 Django tests, 78 frontend tests, lint, type-check and
+> production build all pass. Hosted Supabase migration/grant verification remains an operator
+> action; local tests do not verify hosted state. The interface
 > supports English, Kinyarwanda and French. See
 > [`docs/DEVELOPMENT_PLAN.md`](docs/DEVELOPMENT_PLAN.md) for the phase-by-phase checklist and
 > [`docs/INTERNATIONALIZATION.md`](docs/INTERNATIONALIZATION.md) for language configuration.
@@ -37,6 +39,8 @@ Trust boundaries:
 - The 90-day eligibility rule lives only in `backend/donors/services.py`. The frontend
   displays the server's `eligible`, `days_until_eligible` and `eligibility_badge` values.
 - SQL migrations own the domain schema; Django models use `managed = False`.
+- Privileged workflow SQL is executable only by the trusted `bdr_api` login role. Browser roles
+  cannot call the notification enqueue RPC or read/write the outbox.
 
 See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the ERD and request sequence diagram.
 
@@ -53,7 +57,7 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the ERD and request seque
 ## Repository layout
 
 ```text
-backend/     Django project, JWT auth, RBAC, serializers, services, 98 tests
+backend/     Django project, JWT auth, RBAC, registration workflow, 215 tests
 frontend/    Next.js App Router pages, components, API client, Vitest tests
 supabase/    Migrations, RLS, fictional seed data and SQL verification script
 scripts/     Isolated local PostgreSQL cluster + migration runner
@@ -154,6 +158,18 @@ exchanges the code for a session and places the app in a dedicated `recovery` st
 the role dashboard after the server profile is refreshed. Invalid or expired links are
 handled with safe, generic messages; no tokens or password values are logged.
 
+### Registration and account approval
+
+`/register` is a public form that creates a `pending`, role-less account. It never grants access.
+An administrator reviews it at `/admin/users`, assigns `admin` or `hospital`, activates it, and may
+later suspend, reactivate or reject the account. The application profile (not the JWT) is the
+source of truth for status and role; protected APIs return meaningful, localized status errors.
+
+Email notifications are queued in a durable outbox and delivered by
+`python manage.py send_notification_outbox`. See
+[`docs/REGISTRATION_WORKFLOW.md`](docs/REGISTRATION_WORKFLOW.md) for the full workflow, SQL
+migration, environment variables, Supabase Auth settings and deployment runbook.
+
 ### Hosted Supabase
 
 To move the schema and data into your own Supabase project without sharing database credentials,
@@ -165,12 +181,15 @@ role-assignment SQL for real Auth users, and verification queries for the SQL Ed
 | Check | Command | Expected result |
 |---|---|---|
 | SQL schema + RLS | `.\scripts\apply-local-migrations.ps1` | `ALL DATABASE ASSERTIONS PASSED` |
-| Backend | `Push-Location backend; & "..\.venv\Scripts\python.exe" manage.py test --verbosity 1 --noinput; Pop-Location` | `Ran 98 tests ... OK` |
+| Backend | `Push-Location backend; & "..\.venv\Scripts\python.exe" manage.py test --verbosity 1 --noinput; Pop-Location` | `Ran 215 tests ... OK` |
 | Frontend types | `Push-Location frontend; npm run typecheck; Pop-Location` | no errors |
 | Frontend lint | `Push-Location frontend; npm run lint; Pop-Location` | no errors |
-| Frontend tests | `Push-Location frontend; npm test; Pop-Location` | 6 files, 27 tests passed |
-| Frontend build | `Push-Location frontend; npm run build; Pop-Location` | 15 routes generated |
+| Frontend tests | `Push-Location frontend; npm test -- --run --no-file-parallelism --maxWorkers=1 --testTimeout=15000; Pop-Location` | 17 files, 78 tests passed |
+| Frontend build | `Push-Location frontend; $env:NEXT_PUBLIC_API_BASE_URL = "https://blood-donor-registry-pkel.onrender.com"; npm run build; Pop-Location` | 18 routes generated (including `/register` and `/admin/users`) |
 | API smoke checks | see [`docs/CURL_TESTS.md`](docs/CURL_TESTS.md) | 200 search; 400 ineligible donor |
+
+The frontend tests use one worker in verification because jsdom setup is memory/CPU intensive on
+this workspace; `npm test -- --run` can time out under parallel load.
 
 ## Roles and permissions
 
@@ -181,6 +200,7 @@ role-assignment SQL for real Auth users, and verification queries for the SQL Ed
 | View requests | All | Own hospital only |
 | Create request | Yes, chooses hospital | Yes, hospital assigned from profile |
 | View / create hospitals | Yes | Own hospital detail only |
+| Review registrations / manage account access | Yes | No |
 | View analytics | Yes | Yes, request count scoped to own hospital |
 
 ## API overview
@@ -189,7 +209,13 @@ role-assignment SQL for real Auth users, and verification queries for the SQL Ed
 |---|---|---|
 | GET | `/health` | Liveness check |
 | POST | `/api/auth/dev-login/` | Development-only token (never in production) |
-| GET | `/api/auth/me/` | Server-resolved profile and role |
+| POST | `/api/auth/register/` | Public registration; creates a pending, role-less account |
+| GET | `/api/auth/me/` | Server-resolved profile, status and role |
+| GET | `/api/admin/users/` | Admin list/search/filter of accounts |
+| GET | `/api/admin/users/pending/` | Admin pending registration queue |
+| POST | `/api/admin/users/create/` | Admin creates and invites an account |
+| POST | `/api/admin/users/{id}/{action}/` | Admin lifecycle action (`approve`, `assign-role`, `activate`, `reject`, `suspend`, `reactivate`) |
+| POST | `/api/admin/users/{id}/resend-notification/` | Requeue the appropriate account email |
 | GET / POST | `/api/donors/` | Search, filter, sort, paginate / register donor |
 | GET / PATCH / DELETE | `/api/donors/{id}/` | Donor detail and admin maintenance |
 | GET / POST | `/api/requests/` | Scoped list / create request |

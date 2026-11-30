@@ -29,6 +29,7 @@ const NAV: Record<Role, NavItem[]> = {
     { href: "/admin/dashboard", labelKey: "nav.overview" },
     ...SHARED,
     { href: "/hospitals", labelKey: "nav.hospitals" },
+    { href: "/admin/users", labelKey: "nav.users" },
   ],
   hospital: [
     { href: "/hospital/dashboard", labelKey: "nav.overview" },

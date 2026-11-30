@@ -1,6 +1,7 @@
 "use client";
 
 import { Droplets, ShieldCheck } from "lucide-react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 
@@ -179,6 +180,13 @@ function LoginForm() {
               {showForgotPassword ? t("login.backToSignIn") : t("login.forgotPassword")}
             </button>
           </div>
+
+          <p className="mt-3 border-t border-slate-100 pt-4 text-center text-sm text-slate-600">
+            {t("login.signUpPrompt")}{" "}
+            <Link href="/register" className="font-semibold text-rose-700 hover:text-rose-800">
+              {t("login.signUpLink")}
+            </Link>
+          </p>
 
           {showForgotPassword ? (
             <form onSubmit={handleForgotPassword} className="mt-4 space-y-4 rounded-xl border border-slate-200 bg-slate-50 p-4">

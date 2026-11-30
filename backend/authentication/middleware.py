@@ -48,6 +48,8 @@ class SupabaseClaimsMiddleware:
                 request.supabase_auth_error = None
 
         with transaction.atomic():
+            claims_set = False
+            role_set = False
             if verified:
                 with connection.cursor() as cursor:
                     cursor.execute(
@@ -59,12 +61,28 @@ class SupabaseClaimsMiddleware:
                         ["authenticated"],
                     )
                     cursor.execute("SET LOCAL ROLE authenticated")
+                claims_set = True
+                role_set = True
             try:
                 response = self.get_response(request)
+                status_code = getattr(response, "status_code", None)
+                if isinstance(status_code, int) and status_code >= 500:
+                    transaction.set_rollback(True)
+                return response
             except Exception:
                 transaction.set_rollback(True)
                 raise
-            status_code = getattr(response, "status_code", None)
-            if isinstance(status_code, int) and status_code >= 500:
-                transaction.set_rollback(True)
-            return response
+            finally:
+                # RESET ROLE is required even inside a nested atomic block (Django
+                # TestCase) so claims cannot leak into later work on the same
+                # connection. SET LOCAL alone lasts until the outermost commit.
+                if claims_set or role_set:
+                    try:
+                        with connection.cursor() as cursor:
+                            if claims_set:
+                                cursor.execute("SELECT set_config('request.jwt.claim.sub', '', true)")
+                                cursor.execute("SELECT set_config('request.jwt.claim.role', '', true)")
+                            if role_set:
+                                cursor.execute("RESET ROLE")
+                    except Exception:
+                        logger.debug("Could not reset local Supabase claims", exc_info=True)

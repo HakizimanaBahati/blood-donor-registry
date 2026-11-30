@@ -80,6 +80,9 @@ class MiddlewareStatementsTests(SimpleTestCase):
                     ["authenticated"],
                 ),
                 call("SET LOCAL ROLE authenticated"),
+                call("SELECT set_config('request.jwt.claim.sub', '', true)"),
+                call("SELECT set_config('request.jwt.claim.role', '', true)"),
+                call("RESET ROLE"),
             ],
         )
 

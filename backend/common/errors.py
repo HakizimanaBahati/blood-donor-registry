@@ -14,7 +14,7 @@ from rest_framework.exceptions import (
 from rest_framework.response import Response
 from rest_framework.views import exception_handler as drf_exception_handler
 
-from common.exceptions import IneligibleDonorError
+from common.exceptions import AccountStatusError, IneligibleDonorError
 
 logger = logging.getLogger(__name__)
 
@@ -36,7 +36,11 @@ def api_exception_handler(exc, context):
         )
 
     status = response.status_code
-    if isinstance(exc, IneligibleDonorError):
+    if isinstance(exc, AccountStatusError):
+        code = getattr(exc, "error_code", None) or "account_status"
+        message = str(exc.detail)
+        details = None
+    elif isinstance(exc, IneligibleDonorError):
         code = "ineligible_donor"
         message = str(_("This donor is not eligible to donate yet."))
         details = exc.detail
@@ -55,6 +59,10 @@ def api_exception_handler(exc, context):
     elif isinstance(exc, Http404):
         code = "not_found"
         message = str(_("The requested resource does not exist."))
+        details = None
+    elif getattr(exc, "default_code", None) == "registration_unavailable":
+        code = "registration_unavailable"
+        message = str(exc.detail)
         details = None
     elif status == 404:
         code = "not_found"

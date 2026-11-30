@@ -23,6 +23,31 @@ def env_bool(name: str, default: bool = False) -> bool:
     return os.getenv(name, str(default)).strip().lower() in {"1", "true", "yes", "on"}
 
 
+def parse_email_list(name: str, *, required: bool = False) -> list[str]:
+    """Normalize a comma-separated address list, rejecting malformed entries.
+
+    Error messages never include the configured addresses, only the position of
+    the bad value, so logs cannot leak administrator mailboxes.
+    """
+    from django.core.validators import validate_email
+
+    normalized: list[str] = []
+    for index, raw in enumerate(os.getenv(name, "").split(","), start=1):
+        value = raw.strip().lower()
+        if not value:
+            continue
+        try:
+            validate_email(value)
+        except Exception:
+            raise RuntimeError(f"{name} contains an invalid address at position {index}") from None
+        if value not in normalized:
+            normalized.append(value)
+
+    if required and not normalized:
+        raise RuntimeError(f"{name} must contain at least one administrator address")
+    return normalized
+
+
 def _is_local_host(host: str) -> bool:
     normalized = host.strip().lower().replace("https://", "").replace("http://", "")
     normalized = normalized.split("/", 1)[0].replace("[", "").replace("]", "")
@@ -48,6 +73,8 @@ def _validate_production_configuration() -> None:
 
     if os.getenv("TEST_DATABASE_URL", "").strip():
         problems.append("TEST_DATABASE_URL must not be set when DJANGO_DEBUG is false")
+    if SUPABASE_ADMIN_LOCAL_EMULATION:
+        problems.append("SUPABASE_ADMIN_LOCAL_EMULATION must not be enabled when DJANGO_DEBUG is false")
     database_url = DATABASE_URL or ""
     database_host = urlparse(database_url).hostname or ""
     database_sslmode = parse_qs(urlparse(database_url).query).get("sslmode", [""])[0].lower()
@@ -64,6 +91,29 @@ def _validate_production_configuration() -> None:
             problems.append("SUPABASE_URL must be an HTTPS production URL")
         if parsed_supabase.hostname == "example.supabase.co":
             problems.append("SUPABASE_URL still uses the example placeholder")
+
+    if not SUPABASE_SERVICE_ROLE_KEY:
+        problems.append("SUPABASE_SERVICE_ROLE_KEY must be set when DJANGO_DEBUG is false")
+
+    if not os.getenv("FRONTEND_BASE_URL", "").strip():
+        problems.append("FRONTEND_BASE_URL must be set when DJANGO_DEBUG is false")
+    else:
+        parsed_frontend = urlparse(FRONTEND_BASE_URL)
+        frontend_origin = f"{parsed_frontend.scheme}://{parsed_frontend.netloc}"
+        if (
+            parsed_frontend.scheme != "https"
+            or _is_local_host(parsed_frontend.hostname or "")
+            or parsed_frontend.path.rstrip("/")
+            or parsed_frontend.query
+            or parsed_frontend.fragment
+        ):
+            problems.append("FRONTEND_BASE_URL must be a bare HTTPS production origin")
+        allowed_origins = {
+            f"{urlparse(origin.rstrip('/')).scheme}://{urlparse(origin.rstrip('/')).netloc}"
+            for origin in CORS_ALLOWED_ORIGINS
+        }
+        if frontend_origin not in allowed_origins:
+            problems.append("FRONTEND_BASE_URL must also appear in CORS_ALLOWED_ORIGINS")
 
     if problems:
         raise RuntimeError("Invalid production configuration: " + "; ".join(problems))
@@ -105,6 +155,7 @@ INSTALLED_APPS = [
     "corsheaders",
     "common",
     "authentication",
+    "notifications",
     "hospitals",
     "donors",
     "requests_app",
@@ -150,6 +201,10 @@ REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
     "EXCEPTION_HANDLER": "common.errors.api_exception_handler",
     "UNAUTHENTICATED_USER": None,
+    "DEFAULT_THROTTLE_RATES": {
+        "registration": os.getenv("REGISTRATION_RATE_LIMIT", "10/hour"),
+        "admin_action": os.getenv("ADMIN_ACTION_RATE_LIMIT", "120/minute"),
+    },
 }
 
 # ── CORS: only the configured frontend origin(s) ──────────────────────────────
@@ -218,6 +273,30 @@ if DEBUG and not SUPABASE_JWT_SECRET and not SUPABASE_JWKS_URL:
     SUPABASE_JWT_SECRET = "local-dev-only-jwt-secret-with-at-least-32-bytes"
 
 JWT_ALGORITHMS = ("HS256", "RS256", "ES256")
+
+# ── Account workflow / notifications ──────────────────────────────────────────
+# The server-only Admin REST key is required for public registration and admin
+# account invitations. Production startup fails when it is missing.
+SUPABASE_SERVICE_ROLE_KEY = os.getenv("SUPABASE_SERVICE_ROLE_KEY", "").strip()
+SUPABASE_ADMIN_LOCAL_EMULATION = env_bool("SUPABASE_ADMIN_LOCAL_EMULATION", DEBUG)
+ADMIN_NOTIFICATION_EMAILS = parse_email_list("ADMIN_NOTIFICATION_EMAILS", required=not DEBUG)
+FRONTEND_BASE_URL = os.getenv("FRONTEND_BASE_URL", "http://localhost:3000").rstrip("/")
+NOTIFICATION_MAX_ATTEMPTS = max(1, int(os.getenv("NOTIFICATION_MAX_ATTEMPTS", "5")))
+NOTIFICATION_RETRY_MINUTES = max(1, int(os.getenv("NOTIFICATION_RETRY_MINUTES", "10")))
+NOTIFICATION_CLAIM_LEASE_MINUTES = max(1, int(os.getenv("NOTIFICATION_CLAIM_LEASE_MINUTES", "15")))
+
+EMAIL_BACKEND = os.getenv(
+    "EMAIL_BACKEND",
+    "django.core.mail.backends.console.EmailBackend" if DEBUG else "django.core.mail.backends.smtp.EmailBackend",
+)
+EMAIL_HOST = os.getenv("EMAIL_HOST", "")
+EMAIL_PORT = int(os.getenv("EMAIL_PORT", "587"))
+EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER", "")
+EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD", "")
+EMAIL_USE_TLS = env_bool("EMAIL_USE_TLS", True)
+EMAIL_USE_SSL = env_bool("EMAIL_USE_SSL", False)
+EMAIL_TIMEOUT = int(os.getenv("EMAIL_TIMEOUT", "20"))
+DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", "Blood Donor Registry <no-reply@localhost>")
 
 if not DEBUG:
     _validate_production_configuration()

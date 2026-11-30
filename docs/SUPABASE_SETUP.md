@@ -46,12 +46,30 @@ In **SQL Editor → New query**, paste and run each file below in this exact ord
 5. `supabase/migrations/0005_rls.sql`
 6. `supabase/migrations/0006_request_donor_link.sql`
 7. `supabase/migrations/0009_harden_function_search_paths.sql`
-8. `supabase/seed.sql`
+8. `supabase/migrations/0010_revoke_rls_auto_enable.sql`
+9. `supabase/migrations/0011_registration_workflow.sql`
+10. `supabase/seed.sql`
 
 > The live project also contains corrective migrations `0007_fix_donors_phone_regex` and
 > `0008_fix_donors_phone_regex_literal_plus`, which fixed the donor phone CHECK expression after
 > the first apply. `0002_tables.sql` now contains the corrected `[+]` expression, so fresh projects
 > do not need those two corrective migrations.
+
+`0001_roles.sql` also creates the dedicated least-privilege login role `bdr_api`, grants it
+`USAGE ON SCHEMA public`, and makes it a member of `authenticated` so Django can use
+`SET LOCAL ROLE authenticated`. Use that role, not `postgres`, in the production database URL.
+
+`0011_registration_workflow.sql` is required for public signup and admin account management. It
+adds the `status`, `email`, `phone` and `updated_at` profile columns, nullable roles,
+`account_events`, `notification_outbox`, `auth_reconciliation` and the privileged workflow
+functions. It preserves existing profiles and does not disable RLS. Privileged functions are
+granted only to `bdr_api` and check `session_user`; browser roles have no outbox access.
+
+Before applying `0011` to an existing project, run the read-only pre-migration diagnostic and
+after applying it run the grant/RLS verification queries in
+[`REGISTRATION_WORKFLOW.md`](REGISTRATION_WORKFLOW.md). Local tests do not verify hosted grants.
+See the same document for rollback considerations and the at-least-once notification-worker
+runbook.
 
 You can open each file from your local clone and paste its full contents into the editor.
 
@@ -70,7 +88,9 @@ safe.
 
 ## 3. Assign roles to your real users
 
-The `profiles` table deliberately does **not** trust JWT role claims. Run this after replacing the
+The `profiles` table deliberately does **not** trust JWT role claims. For bootstrap/admin-created
+users, the preferred production path is `/admin/users` after `0011_registration_workflow.sql` is
+applied. The SQL below remains valid for initial bootstrap accounts; run it after replacing the
 three placeholders with the UUIDs you copied in step 1:
 
 ```sql
@@ -167,9 +187,10 @@ database until `DATABASE_URL` is changed. Set it in `backend/.env` yourself — 
 here:
 
 ```text
-DATABASE_URL=postgresql://postgres.qfqfyadsgmmyfcfoaozq:<DB_PASSWORD>@aws-0-<REGION>.pooler.supabase.com:5432/postgres?sslmode=require
+DATABASE_URL=postgresql://bdr_api.qfqfyadsgmmyfcfoaozq:<DB_PASSWORD>@aws-0-<REGION>.pooler.supabase.com:5432/postgres?sslmode=require
 ```
 
+- Use `bdr_api` as the role so the trusted workflow guard and least-privilege grants apply.
 - `qfqfyadsgmmyfcfoaozq` is your project ref.
 - Replace `<REGION>` and `<DB_PASSWORD>` with the values from **Project Settings → Database →
   Connection string**.
@@ -185,6 +206,8 @@ Then restart the backend and I can run the full verification suite against Supab
 - Set `DJANGO_DEBUG=false` in `backend/.env` so `POST /api/auth/dev-login/` is disabled.
 - Set a strong `DJANGO_SECRET_KEY`, real `DJANGO_ALLOWED_HOSTS` and real `CORS_ALLOWED_ORIGINS`.
 - Remove or set `NEXT_PUBLIC_ALLOW_DEV_LOGIN=false` in `frontend/.env.local`.
+- Set Render's `SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_NOTIFICATION_EMAILS`, `FRONTEND_BASE_URL`,
+  SMTP settings and outbox retry variables. Keep the service-role key server-side only.
 - Use real Supabase Auth sign-in in the browser; Django verifies each access token through JWKS.
 
 ---
@@ -193,9 +216,11 @@ Then restart the backend and I can run the full verification suite against Supab
 
 Reply with:
 
-1. **SQL applied** — all seven files ran without errors.
-2. **UUIDs assigned** — the three `assign_role` calls succeeded (you do not need to paste the UUIDs).
-3. **DATABASE_URL updated locally** — if you want me to switch the running app to Supabase and
+1. **SQL applied** — all listed files ran without errors.
+2. **Workflow verification run** — the pre-migration diagnostic, post-migration grant/RLS queries
+   and any required constraint validation were reviewed by an authorized operator.
+3. **UUIDs assigned** — the three `assign_role` calls succeeded (you do not need to paste the UUIDs).
+4. **DATABASE_URL updated locally** — if you want me to switch the running app to Supabase and
    re-run tests/curl checks.
 
 I will then verify the connection and confirm the dashboards work with real Supabase Auth users.

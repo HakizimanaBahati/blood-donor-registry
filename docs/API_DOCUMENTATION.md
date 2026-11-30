@@ -44,17 +44,48 @@ All errors use the same shape:
 | `permission_denied` | 403 | Authenticated but wrong role / wrong hospital |
 | `not_found` | 404 | Record does not exist or is not visible to this user |
 | `validation_error` / `bad_request` | 400 | Invalid input or business-rule violation |
+| `registration_unavailable` | 503 | Auth/profile provider temporarily unavailable; safe to retry |
 | `internal_error` | 500 | Unexpected error — details are never exposed |
+| `account_pending_approval` | 403 | Registration not yet reviewed |
+| `account_not_activated` | 403 | Approved but not active |
+| `account_rejected` | 403 | Registration declined |
+| `account_suspended` | 403 | Account suspended |
+| `role_not_assigned` | 403 | Profile has no assigned role |
 
 ## Authentication
 
 | Method | Endpoint | Purpose |
 |---|---|---|
-| GET | `/api/auth/me/` | Return the resolved profile (`id`, `full_name`, `role`, `hospital_id`) |
+| POST | `/api/auth/register/` | Public registration; returns 202 and a `pending` status |
+| GET | `/api/auth/me/` | Return the resolved profile (`id`, `full_name`, `role`, `status`, `hospital_id`) |
 | POST | `/api/auth/logout/` | Explain that sign-out happens in the Supabase client |
 
 Login itself uses Supabase Auth directly from the browser (`signInWithPassword`),
-so passwords never reach Django.
+so passwords never reach Django. Registration is anonymous and rate-limited; it creates an Auth
+user server-side through the Supabase Admin REST API, then a `pending` profile with no role. The
+same generic 202 response is used for a duplicate email to avoid account enumeration. Provider or
+profile failure returns 503 with `registration_unavailable`, never a false success. If Auth user
+cleanup fails, a credential-free reconciliation row is recorded for an operator.
+
+Privileged SQL functions used by these endpoints are not Supabase RPC endpoints for browsers.
+Django executes them as the trusted `bdr_api` login role after temporarily restoring that role from
+the request's `authenticated` RLS context. Full grants, validation SQL and at-least-once outbox
+semantics are documented in [`REGISTRATION_WORKFLOW.md`](REGISTRATION_WORKFLOW.md).
+
+### Account lifecycle (admin only)
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| GET | `/api/admin/users/` | Paginated list; `search`, `status`, `role` filters |
+| GET | `/api/admin/users/pending/` | Pending registrations |
+| GET | `/api/admin/users/{id}/` | Account detail |
+| POST | `/api/admin/users/create/` | Create an Auth user invitation and a role-assigned profile |
+| POST | `/api/admin/users/{id}/{action}/` | `approve`, `assign-role`, `activate`, `reject`, `suspend`, `reactivate` |
+| POST | `/api/admin/users/{id}/resend-notification/` | Requeue the appropriate status email |
+
+Role and status are always resolved from `public.profiles`. A token for a non-usable account is
+authenticated but denied with one of the account-status codes above. Full payloads and deployment
+prerequisites are in [`REGISTRATION_WORKFLOW.md`](REGISTRATION_WORKFLOW.md).
 
 ## Donors
 

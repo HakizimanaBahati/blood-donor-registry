@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
+import { accountStatusMessageForError } from "@/lib/account-status";
 import { ApiError } from "@/lib/api";
 import { translateForLocale } from "@/lib/i18n";
 import { getLocale } from "@/lib/i18n/locales";
@@ -26,6 +27,8 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 function messageOf(error: unknown): string {
+  const statusMessage = accountStatusMessageForError(error);
+  if (statusMessage) return statusMessage;
   if (error instanceof ApiError || error instanceof Error) return error.message;
   return translateForLocale(getLocale(), "errors.authFailed");
 }

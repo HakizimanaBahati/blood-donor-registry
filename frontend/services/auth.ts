@@ -1,5 +1,5 @@
 import { apiRequest } from "@/lib/api";
-import type { Profile } from "@/types";
+import type { Profile, RegistrationPayload, RegistrationResponse } from "@/types";
 
 export type DemoUser = "admin" | "hospital1" | "hospital2";
 
@@ -11,6 +11,15 @@ interface DevLoginResponse {
 
 export function fetchProfile(token?: string | null): Promise<Profile> {
   return apiRequest<Profile>("/api/auth/me/", token === undefined ? {} : { token });
+}
+
+/** Public self-registration: the API always creates a pending, unprivileged account. */
+export function registerUser(payload: RegistrationPayload): Promise<RegistrationResponse> {
+  return apiRequest<RegistrationResponse>("/api/auth/register/", {
+    method: "POST",
+    body: payload,
+    skipAuth: true,
+  });
 }
 
 export async function devLogin(user: DemoUser): Promise<DevLoginResponse> {

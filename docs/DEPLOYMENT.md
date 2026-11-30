@@ -39,18 +39,34 @@ secret store; do not put them in Git or Vercel.
 | `SUPABASE_JWT_ISSUER` | Optional; derived from `SUPABASE_URL` when unset |
 | `SUPABASE_JWT_AUDIENCE` | Optional; defaults to `authenticated` |
 | `SUPABASE_JWT_SECRET` | Only if the project still uses HS256; otherwise leave unset |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server-only key for public registration and admin invitations; required for the registration workflow |
+| `ADMIN_NOTIFICATION_EMAILS` | Comma-separated admin addresses for registration notices |
+| `FRONTEND_BASE_URL` | Exact Vercel production origin used in notification links |
+| `EMAIL_BACKEND`, `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`, `EMAIL_USE_TLS`, `EMAIL_USE_SSL`, `DEFAULT_FROM_EMAIL` | SMTP configuration for the outbox worker |
+| `NOTIFICATION_MAX_ATTEMPTS`, `NOTIFICATION_RETRY_MINUTES`, `NOTIFICATION_CLAIM_LEASE_MINUTES` | Outbox retry policy (defaults 5 / 10 / 15) |
+| `REGISTRATION_RATE_LIMIT`, `ADMIN_ACTION_RATE_LIMIT` | Throttle rates (defaults 10/hour and 120/minute) |
 | `CSRF_TRUSTED_ORIGINS` | Leave unset for the current bearer-token API unless a cookie/CSRF flow is added |
 
+`SUPABASE_ADMIN_LOCAL_EMULATION` must stay unset. It defaults to `DJANGO_DEBUG`, and production
+startup fails if it is enabled. Keep `TEST_DATABASE_URL` unset on Render.
+
 Do not set `TEST_DATABASE_URL` on Render. The application requires `DATABASE_URL` and
-`DJANGO_SECRET_KEY` when `DJANGO_DEBUG=false`. The database role must be non-superuser,
-must not bypass RLS, and must support the app's `SET ROLE authenticated` request flow.
-Confirm the Supabase migration state, grants, RLS policies, and pooler mode before using
-real data. Do not apply migrations to an existing production database without reviewing
-their effects and taking an approved backup.
+`DJANGO_SECRET_KEY` when `DJANGO_DEBUG=false`. Production startup also requires
+`SUPABASE_SERVICE_ROLE_KEY`, at least one valid `ADMIN_NOTIFICATION_EMAILS` address, and a
+bare HTTPS `FRONTEND_BASE_URL` that appears in `CORS_ALLOWED_ORIGINS`. Malformed admin email
+entries fail startup without echoing the address.
+
+`DATABASE_URL` must use the documented least-privilege login role (`bdr_api` through the
+Supabase pooler). That role is non-superuser, has no `BYPASSRLS`, and is a member of
+`authenticated` so Django can use `SET LOCAL ROLE authenticated` for RLS while still restoring
+`bdr_api` to call trusted workflow functions. Confirm the Supabase migration state, grants,
+RLS policies, and pooler mode before using real data. Do not apply migrations to an existing
+production database without reviewing their effects and taking an approved backup.
 
 The domain schema is owned by `supabase/migrations/`, not Django migrations. Consequently,
 `python manage.py showmigrations` only reports Django's built-in apps and does not verify
-that Supabase SQL migrations `0001`–`0010` are applied. Check the Supabase migration ledger
+that Supabase SQL migrations `0001`–`0011` are applied. `0011_registration_workflow.sql` adds the
+account lifecycle, audit and notification outbox schema. Check the Supabase migration ledger
 and schema/RLS state using an authorized dashboard or read-only operator query.
 
 This app parses `DATABASE_URL` with `dj-database-url`, including PostgreSQL URL options.
@@ -78,6 +94,33 @@ defer HTTPS proxy assumptions to Render. Before go-live, confirm the API is not 
 HTML that needs frame protection, browser auth remains bearer-token based, and Render
 enforces HTTPS. Reassess HSTS and proxy-aware redirect settings after confirming Render's
 forwarded-protocol behavior; do not enable them blindly.
+
+## Registration workflow and notification worker
+
+Public signup (`POST /api/auth/register/`) creates only a `pending`, role-less profile. Admin
+actions are available at `/api/admin/users/...` and in the frontend at `/admin/users`. Roles and
+statuses are read from `public.profiles`, never from JWT claims. See
+[`REGISTRATION_WORKFLOW.md`](REGISTRATION_WORKFLOW.md) for the full API contract and SQL details.
+
+Before enabling the workflow in production:
+
+1. Run the **read-only pre-migration diagnostic** in
+   [`REGISTRATION_WORKFLOW.md`](REGISTRATION_WORKFLOW.md#9-pre-migration-diagnostic-read-only).
+   Resolve legacy duplicates or role/hospital inconsistencies in a separately reviewed migration;
+   `0011` preserves existing rows and adds new constraints as `NOT VALID`.
+2. Apply `supabase/migrations/0011_registration_workflow.sql` in the Supabase SQL Editor after
+   review and an approved backup. Django migrations do not own this schema.
+3. Run the **post-migration grant/RLS verification** queries in
+   [`REGISTRATION_WORKFLOW.md`](REGISTRATION_WORKFLOW.md#10-post-migration-grant-verification-read-only).
+   Local tests do not verify hosted Supabase state, so do not claim these grants pass until an
+   operator has run the queries against the production project.
+4. Configure Supabase Auth email confirmation, signup/invite emails, Site URL and the exact Vercel
+   `/auth/callback` redirect. Do not use wildcard redirects.
+5. Set the Render variables listed above and restart the API. Confirm startup validation passes.
+6. Schedule the outbox worker with the same Render environment. For example, a Render Cron Job can
+   run `python manage.py send_notification_outbox --limit 100`. Without this runner, account state
+   changes still succeed but emails stay queued. Delivery is at-least-once: durable claims prevent
+   concurrent double-send, but a crash after SMTP acceptance can produce a duplicate email.
 
 ## Vercel: Next.js frontend
 
@@ -129,13 +172,14 @@ Do not use guessed domains or wildcard CORS/redirects.
 3. Configure and deploy the Vercel project. Confirm its deployment status is Ready and
    record its actual production domain.
 4. Apply exact origins and Supabase redirect settings as described above.
-5. Provision Supabase Auth users and their registry profiles using the approved
-   administrator workflow in [`SUPABASE_SETUP.md`](SUPABASE_SETUP.md). The frontend has
-   login and password recovery but no self-service account-signup flow. Donor registration
-   is a separate authenticated API workflow.
-6. With approved test accounts and non-sensitive test records, verify login, donor
-   registration, logout, password recovery/callback, role-protected routes, API authorization, CORS,
-   donor/hospital/request workflows, database reads/writes, and rejection of unauthorized
+5. Apply the registration workflow prerequisites above, then provision or review accounts using
+   `/register` and the administrator workflow in [`REGISTRATION_WORKFLOW.md`](REGISTRATION_WORKFLOW.md).
+   Existing bootstrap users can still be assigned with [`SUPABASE_SETUP.md`](SUPABASE_SETUP.md).
+   Donor registration remains a separate authenticated API workflow.
+6. With approved test accounts and non-sensitive test records, verify login, self-registration,
+   admin approval/role assignment/activation, status errors, notification delivery, donor
+   registration, logout, password recovery/callback, role-protected routes, API authorization,
+   CORS, donor/hospital/request workflows, database reads/writes, and rejection of unauthorized
    requests. Record outcomes; do not infer database health from `/health`.
 
 ## Rollback and troubleshooting
@@ -144,7 +188,10 @@ Do not use guessed domains or wildcard CORS/redirects.
   good Render deployment and Vercel deployment. Confirm that both sides use compatible
   API settings after rollback.
 - A code rollback does not reverse database migrations. Handle database rollback only
-  through a separately reviewed, backed-up migration plan.
+  through a separately reviewed, backed-up migration plan. For registration workflow changes,
+  follow [`REGISTRATION_WORKFLOW.md`](REGISTRATION_WORKFLOW.md#11-rollback-considerations): stop
+  the outbox worker, preserve profile and audit data, and remove `0011` objects only in reverse
+  dependency order.
 - Render `400` responses can indicate a missing hostname in `DJANGO_ALLOWED_HOSTS`.
   Browser CORS failures require the exact Vercel origin in Render's
   `CORS_ALLOWED_ORIGINS`.
@@ -158,4 +205,7 @@ Do not use guessed domains or wildcard CORS/redirects.
 
 Repository checks do not establish the state of Render, Vercel, or hosted Supabase. Before
 claiming production readiness, capture the actual production URLs, deployment commit IDs,
-health and API results, auth flow results, and database/RLS verification evidence.
+health and API results, auth flow results, and database/RLS verification evidence. Hosted
+`0011` grant verification has **not** been performed from this workspace; it remains an operator
+action. The earlier production `/api/auth/me/` 401 also remains unresolved and requires Render logs
+with `jwt_failure_category`. Do not weaken JWT verification to hide it.

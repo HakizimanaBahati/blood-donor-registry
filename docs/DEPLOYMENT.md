@@ -65,8 +65,9 @@ production database without reviewing their effects and taking an approved backu
 
 The domain schema is owned by `supabase/migrations/`, not Django migrations. Consequently,
 `python manage.py showmigrations` only reports Django's built-in apps and does not verify
-that Supabase SQL migrations `0001`–`0011` are applied. `0011_registration_workflow.sql` adds the
-account lifecycle, audit and notification outbox schema. Check the Supabase migration ledger
+that Supabase SQL migrations `0001`–`0012` are applied. `0011_registration_workflow.sql` adds the
+account lifecycle, audit and notification outbox schema; `0012_active_rls_roles.sql` makes the RLS
+role helpers require `profiles.status = 'active'`. Check the Supabase migration ledger
 and schema/RLS state using an authorized dashboard or read-only operator query.
 
 This app parses `DATABASE_URL` with `dj-database-url`, including PostgreSQL URL options.
@@ -99,7 +100,9 @@ forwarded-protocol behavior; do not enable them blindly.
 
 Public signup (`POST /api/auth/register/`) creates only a `pending`, role-less profile. Admin
 actions are available at `/api/admin/users/...` and in the frontend at `/admin/users`. Roles and
-statuses are read from `public.profiles`, never from JWT claims. See
+statuses are read from `public.profiles`, never from JWT claims. After `0012`, direct
+PostgREST/RLS access also requires `status = 'active'`, so suspended or rejected users cannot use
+a stale admin/hospital role through direct database requests. See
 [`REGISTRATION_WORKFLOW.md`](REGISTRATION_WORKFLOW.md) for the full API contract and SQL details.
 
 Before enabling the workflow in production:
@@ -109,11 +112,14 @@ Before enabling the workflow in production:
    Resolve legacy duplicates or role/hospital inconsistencies in a separately reviewed migration;
    `0011` preserves existing rows and adds new constraints as `NOT VALID`.
 2. Apply `supabase/migrations/0011_registration_workflow.sql` in the Supabase SQL Editor after
-   review and an approved backup. Django migrations do not own this schema.
+   review and an approved backup, then apply `supabase/migrations/0012_active_rls_roles.sql`.
+   Django migrations do not own this schema. Do not allow direct browser/PostgREST access until the
+   active-status checks below have been reviewed.
 3. Run the **post-migration grant/RLS verification** queries in
    [`REGISTRATION_WORKFLOW.md`](REGISTRATION_WORKFLOW.md#10-post-migration-grant-verification-read-only).
    Local tests do not verify hosted Supabase state, so do not claim these grants pass until an
-   operator has run the queries against the production project.
+   operator has run the queries against the production project. That section also contains the
+   `0012` active-status helper-definition and inactive-profile RLS checks.
 4. Configure Supabase Auth email confirmation, signup/invite emails, Site URL and the exact Vercel
    `/auth/callback` redirect. Do not use wildcard redirects.
 5. Set the Render variables listed above and restart the API. Confirm startup validation passes.

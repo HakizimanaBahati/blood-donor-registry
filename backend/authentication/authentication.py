@@ -74,7 +74,7 @@ class SupabaseJWTAuthentication(BaseAuthentication):
             except SupabaseTokenError as exc:
                 raise AuthenticationFailed(str(exc)) from exc
 
-        user = get_app_user(verified.subject)
+        user = get_app_user(verified.subject, request_id=request_id)
         if user is None:
             raise PermissionDenied(
                 str(_("No registry profile is linked to this account. Contact an administrator."))

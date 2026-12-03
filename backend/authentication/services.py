@@ -1,14 +1,73 @@
+import logging
+import re
 from dataclasses import dataclass
 from uuid import UUID
 
 from django.core.exceptions import ValidationError
+from django.db import DatabaseError
 
 from authentication.models import Profile
 from common.exceptions import AccountStatusError
 
+logger = logging.getLogger(__name__)
+
 VALID_ROLES = {"admin", "hospital"}
 ACTIVE_STATUSES = {"active"}
 ASSIGNABLE_STATUSES = {"approved", "active"}
+
+_SQLSTATE_RE = re.compile(r"^[0-9A-Z]{5}$")
+_ALLOWED_PROFILE_COLUMNS = (
+    "id",
+    "full_name",
+    "role",
+    "status",
+    "email",
+    "phone",
+    "hospital_id",
+    "created_at",
+    "updated_at",
+)
+
+
+def _safe_sqlstate(exc: DatabaseError) -> str:
+    """Return a validated SQLSTATE without reading free-form database text."""
+    diag = getattr(getattr(exc, "__cause__", None), "diag", None)
+    sqlstate = getattr(diag, "sqlstate", None)
+    if isinstance(sqlstate, str) and _SQLSTATE_RE.fullmatch(sqlstate):
+        return sqlstate
+    return "UNKNOWN"
+
+
+def _allowlisted_schema_diagnostics(exc: DatabaseError, sqlstate: str) -> str:
+    """Map known DB errors to allowlisted object names; never return raw SQL text."""
+    message = str(exc)
+    diagnostics: list[str] = []
+
+    if sqlstate == "42703":  # undefined_column
+        for column in _ALLOWED_PROFILE_COLUMNS:
+            pattern = rf"(?<!\w){re.escape(column)}(?!\w)"
+            if re.search(pattern, message):
+                diagnostics.append(f"public.profiles.{column}")
+
+    if sqlstate in {"42P01", "42501"}:  # undefined_table / insufficient_privilege
+        if re.search(r"(?<!\w)profiles(?!\w)", message):
+            diagnostics.append("public.profiles")
+
+    return ", ".join(dict.fromkeys(diagnostics)) or "NONE"
+
+
+def _log_profile_lookup_error(exc: DatabaseError, *, request_id: str | None = None) -> None:
+    """Log metadata only. The original exception is logged by no handler here."""
+    sqlstate = _safe_sqlstate(exc)
+    logger.error(
+        "Authentication profile lookup failed",
+        extra={
+            "auth_request_id": request_id,
+            "auth_db_error_class": type(exc).__name__,
+            "auth_db_sqlstate": sqlstate,
+            "auth_db_schema_diagnostics": _allowlisted_schema_diagnostics(exc, sqlstate),
+        },
+    )
 
 
 @dataclass(frozen=True)
@@ -39,7 +98,7 @@ def app_user_from_profile(profile: Profile) -> AppUser:
     )
 
 
-def get_app_user(subject: str) -> AppUser | None:
+def get_app_user(subject: str, *, request_id: str | None = None) -> AppUser | None:
     """Resolve an application identity only for an approved, activated profile.
 
     JWT verification has already happened; this function is the separate
@@ -52,6 +111,9 @@ def get_app_user(subject: str) -> AppUser | None:
             .filter(pk=subject)
             .first()
         )
+    except DatabaseError as exc:
+        _log_profile_lookup_error(exc, request_id=request_id)
+        raise
     except (ValidationError, ValueError):
         return None
 

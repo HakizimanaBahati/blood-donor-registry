@@ -5,9 +5,9 @@ lifecycle, audit trail and email notifications. It covers the Django REST API, t
 schema, and the Next.js screens.
 
 > **Verification boundary:** local tests apply the SQL files to an isolated PostgreSQL cluster.
-> They do **not** apply `0011_registration_workflow.sql` to hosted Supabase, change Auth settings,
-> verify hosted grants, or modify production data. Hosted checks below are read-only queries for an
-> authorized operator.
+> They do **not** apply `0011_registration_workflow.sql` or `0012_active_rls_roles.sql` to hosted
+> Supabase, change Auth settings, verify hosted grants, or modify production data. Hosted checks
+> below are read-only queries for an authorized operator.
 
 ## 1. Trust model
 
@@ -16,8 +16,12 @@ schema, and the Next.js screens.
 - `public.profiles` is the **single source of truth** for role and account status. JWT role claims,
   request bodies and browser state never grant access.
 - Public registration can create only a `pending` profile with `role = NULL`.
-- Only an authenticated administrator can approve, assign a role, activate, reject, suspend,
-  reactivate or create an account. SQL functions re-check admin status and forbid self-changes.
+- Only an **active** authenticated administrator can approve, assign a role, activate, reject,
+  suspend, reactivate or create an account. SQL functions re-check admin status and forbid
+  self-changes.
+- Direct PostgREST access uses the same rule: the RLS role helpers require `status = 'active'`.
+  A suspended, rejected, pending or otherwise non-active profile cannot inherit admin/hospital
+  access merely because its `role` column is still set.
 - The browser never receives `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_JWT_SECRET`, database URLs or
   any other secret. Supabase Admin REST calls are made only from Django.
 - RLS remains enabled. Browser roles have **no** direct privileges on the notification outbox or
@@ -108,6 +112,21 @@ value.
 
 Apply this after migrations `0001`–`0010` in the Supabase SQL Editor. See
 [`SUPABASE_SETUP.md`](SUPABASE_SETUP.md) for the ordered list. Do not apply it from Django.
+
+`supabase/migrations/0012_active_rls_roles.sql` is the H1 remediation. Apply it after `0011`:
+
+- It adds `public.bdr_is_active()` and redefines `bdr_is_admin()`, `bdr_is_hospital()` and
+  `bdr_hospital_id()` with the same signatures but an additional `status = 'active'` requirement.
+- It fixes the helper search paths to `pg_catalog, pg_temp` with schema-qualified objects.
+- It preserves the existing EXECUTE grants (`authenticated`, `service_role`; not `PUBLIC`/`anon`),
+  all RLS policies, table grants, JWT verification, hospital ownership checks and user identity
+  checks. The self-profile SELECT policy is intentionally unchanged so the backend can return a
+  specific account-status error.
+- It is wrapped in one transaction and is safe to rerun. Existing bootstrapped profiles are
+  active by default, so legitimate admin/hospital workflows keep working.
+
+Local regression coverage is in
+[`backend/authentication/tests/test_rls_active_status.py`](../backend/authentication/tests/test_rls_active_status.py).
 
 ### Exact grants
 
@@ -289,8 +308,9 @@ Status errors from the API are localized in `AuthProvider` through
    production database. Resolve or explicitly accept any reported legacy violations. The migration
    never deletes or rewrites profile rows.
 2. **Database:** apply `0011_registration_workflow.sql` in the Supabase SQL Editor after review and
-   an approved backup. Do not apply it from Django. Then validate the `NOT VALID` constraints
-   only after legacy rows are clean.
+   an approved backup, then apply `0012_active_rls_roles.sql`. Do not apply either from Django.
+   Validate the `NOT VALID` constraints from `0011` only after legacy rows are clean, and run the
+   active-status RLS checks in section 10 before enabling direct browser/PostgREST access.
 3. **Supabase Auth:** enable/limit email confirmation appropriately; set Site URL and add the exact
    Vercel `/auth/callback` redirect. Confirm signup and invite emails are enabled and that the
    redirect allowlist contains the exact production origin. No wildcard redirects.
@@ -443,9 +463,64 @@ Expected: `bdr_api` has `EXECUTE` on all listed functions; `authenticated`, `ano
 `SELECT` for `bdr_api`; `account_events` has `SELECT` for `authenticated`. `rolsuper` and
 `rolbypassrls` are `false`, the membership row exists, and RLS is `true` for all four tables.
 
+### Active-status RLS checks (`0012`)
+
+Confirm the helper definitions, fixed search paths and unchanged browser grants:
+
+```sql
+SELECT p.proname,
+       p.prosecdef AS security_definer,
+       p.proconfig AS settings,
+       pg_get_functiondef(p.oid) AS definition,
+       has_function_privilege('authenticated', p.oid, 'EXECUTE') AS authenticated_execute,
+       has_function_privilege('service_role', p.oid, 'EXECUTE') AS service_execute,
+       has_function_privilege('anon', p.oid, 'EXECUTE') AS anon_execute
+FROM pg_proc p
+JOIN pg_namespace n ON n.oid = p.pronamespace
+WHERE n.nspname = 'public'
+  AND p.proname IN (
+      'bdr_is_active', 'bdr_is_admin', 'bdr_is_hospital', 'bdr_hospital_id'
+  )
+ORDER BY p.proname;
+```
+
+Expected: all four are `SECURITY DEFINER`, `proconfig` contains a fixed
+`search_path=pg_catalog, pg_temp`, `authenticated` and `service_role` have `EXECUTE`, `anon` does
+not, and each admin/hospital helper definition includes `p.status = 'active'`.
+
+Then check behavior with a real inactive profile UUID in a rolled-back transaction. Replace
+`<INACTIVE_PROFILE_UUID>` with a pending, approved, rejected or suspended profile that still has
+an admin or hospital role:
+
+```sql
+BEGIN;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub', '<INACTIVE_PROFILE_UUID>', true);
+
+SELECT public.bdr_is_active()      AS active,
+       public.bdr_is_admin()       AS admin,
+       public.bdr_is_hospital()    AS hospital,
+       public.bdr_hospital_id()    AS hospital_id;
+
+SELECT (SELECT count(*) FROM public.donors)    AS donors,
+       (SELECT count(*) FROM public.hospitals) AS hospitals,
+       (SELECT count(*) FROM public.requests)  AS requests;
+
+SELECT count(*) AS own_profile
+FROM public.profiles
+WHERE id = '<INACTIVE_PROFILE_UUID>';
+ROLLBACK;
+```
+
+Expected: all four helper values are false/NULL, all three protected-table counts are `0`, and
+`own_profile` is `1`. Repeat with an active admin and an active hospital profile; the corresponding
+helper should be true and protected rows should be visible. This is session/transaction state only
+and does not change data.
+
 The automated local test suite additionally proves that a `SET LOCAL SESSION AUTHORIZATION
 authenticated` caller gets a database error from `bdr_enqueue_notification` while Django's trusted
-enqueue succeeds.
+enqueue succeeds, and that an inactive admin cannot call `bdr_transition_account` even through the
+trusted `bdr_api` session.
 
 ## 11. Rollback considerations
 
@@ -463,6 +538,9 @@ enqueue succeeds.
    in section 9.
 6. Do not remove the `bdr_api` role or its membership from `authenticated` while any deployment
    still uses the documented least-privilege connection.
+7. If only the H1 hardening must be undone, use a separate reviewed migration to restore the
+   role-only helper bodies from `0004` while keeping `0011`'s `profiles.status` column. Do not
+   delete status data or rewrite the `0011` migration history.
 
 ## 12. Local verification
 

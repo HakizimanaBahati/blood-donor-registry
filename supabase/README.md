@@ -9,6 +9,12 @@
 | `migrations/0003_indexes.sql` | Required indexes, composite search index, sorting/pagination indexes |
 | `migrations/0004_functions.sql` | `updated_at` triggers, JWT claim helpers, secure `assign_role()` bootstrap |
 | `migrations/0005_rls.sql` | RLS enablement and role-based policies |
+| `migrations/0006_request_donor_link.sql` | Optional `requests.donor_id` link |
+| `migrations/0007`–`0008` | Corrective donor phone `CHECK` migrations for older databases |
+| `migrations/0009_harden_function_search_paths.sql` | Fixed search paths for `bdr_uid()` and `set_updated_at()` |
+| `migrations/0010_revoke_rls_auto_enable.sql` | Removes the Supabase dashboard helper from client roles |
+| `migrations/0011_registration_workflow.sql` | Account statuses, audit events, notification outbox and trusted workflow functions |
+| `migrations/0012_active_rls_roles.sql` | Active-status enforcement for admin/hospital RLS helpers |
 | `seed.sql` | 12 fictional donors (all 8 blood types), 3 hospitals, 6 requests |
 | `tests/verify_database.sql` | Executable acceptance assertions |
 | `local/` | Plain-Postgres auth emulation and test users — **never use on a real Supabase project** |
@@ -22,8 +28,10 @@ Break-It donor never ages out of the exercise.
 1. Create a Supabase project. Note the **Project URL**, **anon key**, and either the
    legacy **JWT secret** or the project's asymmetric signing configuration. Never use
    the service-role key in the browser.
-2. Open **SQL Editor → New query** and run each migration in filename order
-   (`0001` → `0005`). They are idempotent and safe to re-run.
+2. Open **SQL Editor → New query** and run the migrations in the reviewed order. The current
+   production order is documented in [`../docs/SUPABASE_SETUP.md`](../docs/SUPABASE_SETUP.md);
+   `0012` must be applied after `0011`. Early migrations are idempotent; do not blindly rerun
+   `0011` on an existing database because it can reset `NOT VALID` constraint validation.
 3. Run `seed.sql` in the SQL Editor.
 4. Create the login users in **Authentication → Users → Add user** (email + password).
    Copy each generated user UUID from the dashboard.
@@ -41,19 +49,23 @@ SELECT public.assign_role('PASTE_HOSPITAL_AUTH_USER_UUID', 'hospital', 'Hospital
 
 `assign_role()` is revoked from `anon` and `authenticated`, so an ordinary user cannot
 promote themselves. `profiles.role` is also protected by a CHECK constraint and a
-column-level UPDATE grant, so even direct PostgREST updates cannot change it.
+column-level UPDATE grant, so even direct PostgREST updates cannot change it. With `0012`
+applied, RLS additionally requires `profiles.status = 'active'`: a suspended or rejected
+profile with a stale admin/hospital role gets no protected-table access.
 
 ## RLS summary
 
 | Table | SELECT | INSERT / UPDATE / DELETE |
 |---|---|---|
-| `donors` | admin or hospital | admin only |
-| `hospitals` | admin, or the user's own hospital | admin only |
-| `profiles` | own row or admin | `full_name` only, own row; role changes only via `assign_role()` |
-| `requests` | admin, or rows of the user's hospital | admin, or rows of the user's hospital |
+| `donors` | active admin or active hospital | active admin only |
+| `hospitals` | active admin, or the active user's own hospital | active admin only |
+| `profiles` | own row (needed for status errors) or active admin | `full_name` only, own row; role changes only via trusted functions |
+| `requests` | active admin, or rows of the active user's hospital | active admin, or rows of the active user's hospital |
 
 `anon` has no grants on these tables. The Django API enforces the same rules in code,
-so a misconfigured database role cannot by itself bypass authorisation.
+so a misconfigured database role cannot by itself bypass authorisation. `0012` implements
+the active-status part of these rules in SQL; hosted behavior still requires operator
+verification.
 
 ## Local verification (no Supabase credentials needed)
 
@@ -76,12 +88,10 @@ denial.
 
 ## Connection string for Django
 
-Use the Supabase **direct** or **pooler** connection string in `backend/.env`:
+Use the documented least-privilege `bdr_api` connection string in `backend/.env`; see
+[`../docs/DEPLOYMENT.md`](../docs/DEPLOYMENT.md) for the full production requirements and
+pooler mode. Do not use `postgres` or `service_role` for normal API traffic.
 
-```
-DATABASE_URL=postgresql://postgres:<password>@<host>:5432/postgres
-```
-
-The Django role must be able to read/write the four domain tables and read
-`auth.users` is **not** required — Django reads `public.profiles` for role lookup, not
-the auth table itself.
+Django does **not** need to read `auth.users`; it resolves roles and statuses from
+`public.profiles`. Trusted workflow functions enforce the `bdr_api`/`postgres` session guard
+and keep their transaction-local JWT actor context.

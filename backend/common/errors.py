@@ -23,7 +23,15 @@ def api_exception_handler(exc, context):
     response = drf_exception_handler(exc, context)
 
     if response is None:
-        logger.exception("Unhandled API error", exc_info=exc)
+        request = (context or {}).get("request")
+        logger.exception(
+            "Unhandled API error",
+            exc_info=exc,
+            extra={
+                "auth_request_id": getattr(request, "auth_debug_request_id", None),
+                "auth_error_class": type(exc).__name__,
+            },
+        )
         return Response(
             {
                 "error": {

@@ -48,7 +48,8 @@ In **SQL Editor → New query**, paste and run each file below in this exact ord
 7. `supabase/migrations/0009_harden_function_search_paths.sql`
 8. `supabase/migrations/0010_revoke_rls_auto_enable.sql`
 9. `supabase/migrations/0011_registration_workflow.sql`
-10. `supabase/seed.sql`
+10. `supabase/migrations/0012_active_rls_roles.sql`
+11. `supabase/seed.sql`
 
 > The live project also contains corrective migrations `0007_fix_donors_phone_regex` and
 > `0008_fix_donors_phone_regex_literal_plus`, which fixed the donor phone CHECK expression after
@@ -65,8 +66,14 @@ adds the `status`, `email`, `phone` and `updated_at` profile columns, nullable r
 functions. It preserves existing profiles and does not disable RLS. Privileged functions are
 granted only to `bdr_api` and check `session_user`; browser roles have no outbox access.
 
-Before applying `0011` to an existing project, run the read-only pre-migration diagnostic and
-after applying it run the grant/RLS verification queries in
+`0012_active_rls_roles.sql` must be applied after `0011`. It redefines
+`bdr_is_admin()`, `bdr_is_hospital()` and `bdr_hospital_id()` so direct PostgREST/RLS access also
+requires `profiles.status = 'active'`, and adds `bdr_is_active()` as the canonical status check.
+It does not change grants, RLS policies, JWT verification, hospital ownership checks or the
+self-profile read needed for account-status errors.
+
+Before applying `0011` and `0012` to an existing project, run the read-only pre-migration
+diagnostic and after applying them run the grant/RLS verification queries in
 [`REGISTRATION_WORKFLOW.md`](REGISTRATION_WORKFLOW.md). Local tests do not verify hosted grants.
 See the same document for rollback considerations and the at-least-once notification-worker
 runbook.
@@ -118,7 +125,9 @@ SELECT public.assign_role(
 
 The two hospital UUIDs are the fictional hospitals inserted by `seed.sql`. The function checks that
 each user really exists in `auth.users` and rejects invalid role/hospital combinations. Execution is
-revoked from `anon` and `authenticated`, so users cannot promote themselves.
+revoked from `anon` and `authenticated`, so users cannot promote themselves. New profiles default to
+`status = 'active'`; after `0012`, a profile that is pending, approved, rejected or suspended fails
+the RLS role helpers even if it still has an admin or hospital role.
 
 ---
 

@@ -51,7 +51,12 @@
 -- Expected:     One row. database_name and session_login_role match the
 --               independently recorded production target. in_recovery = false.
 -- Interpretation: Compare database_name + session_login_role at minimum against
---               Render/Supabase deployment records. Address and port are shown
+--               Render/Supabase deployment records. session_login_role is
+--               session_user (the login identity); compare it privately to the
+--               configured DATABASE_URL username and record only MATCH or
+--               MISMATCH. current_role is current_user (effective role); it can
+--               change under SET ROLE or inside SECURITY DEFINER functions and
+--               is not the configured login identity. Address and port are shown
 --               to help distinguish pooler/direct connections; do not copy them
 --               into tickets or chat.
 -- STOP:         Any mismatch, ambiguous target, in_recovery = true, or an

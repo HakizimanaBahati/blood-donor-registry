@@ -16,8 +16,8 @@
 
 - **Operator-confirmed incident:** Production `GET /api/auth/me/` fails with `django.db.utils.ProgrammingError: column profiles.status does not exist`. The incident is confirmed as reported by the operator; this workspace did not contact Render or the production database to independently verify it.
 - **Current disposition:** Q0 returned a **STOP** condition; production remains unfixed. The production schema state remains uninspected, and no repair has been applied.
-- **Resolution plan digest:** `docs/PRODUCTION_AUTH_500_RESOLUTION_PLAN.md` currently has SHA-256 `EEFF940DC7317C31CCE8CB1F102E78DC7C1E83303B76501362C2BFE4E95BE616`. The previously reported digest beginning `3E5C4CD7` is stale and must not be used as the current digest.
-- **Read-only SQL digest:** `docs/PRODUCTION_READ_ONLY_SCHEMA_CHECK.sql` has independently verified SHA-256 `F5B26C73C274F44A840DC68F0E9BA475A0D00B63325EBDDC2F1FFED859732F6F`.
+- **Resolution plan digest:** `docs/PRODUCTION_AUTH_500_RESOLUTION_PLAN.md` currently has SHA-256 `BB6C0AF042E716D5B764561AE232090E6201588DDE3C0D03F05DCF6C50630933`. The previously reported digest beginning `3E5C4CD7` is stale and must not be used as the current digest.
+- **Read-only SQL digest:** `docs/PRODUCTION_READ_ONLY_SCHEMA_CHECK.sql` has independently verified SHA-256 `48F3252E4DB2E76F470FD95ED93151BC463A60E62DF9F37EC1A93824FC17C3BD`. It contains 23 statements, all `SELECT` or `WITH ... SELECT`.
 - The working tree has pre-existing modified and untracked files. They are preserved; `.kilo/` was not inspected or modified.
 
 ### Required gates before any database access
@@ -35,6 +35,77 @@ Separate later approvals also remain outstanding and are not implied by satisfyi
 ### Exact next authorized action
 
 Do **not** run Q1–Q22 until the Q0 identity discrepancy is resolved. The operator must confirm through independent Render/Supabase connection configuration what session login role is expected for this target, without sharing a password or connection string. Then repeat Q0 using an approved read-only session and continue only if all Q0 identity checks pass. The operator confirmations authorize read-only investigation only; they do not authorize migrations, staging changes, deployment, or production repair.
+
+---
+
+## Q0 connection-identity verification (private operator procedure)
+
+This section defines only the private check needed to clear the current Q0 STOP. It is documentation, not authorization to connect. Producing it did not contact Render, Supabase, staging, or production and executed no SQL.
+
+### What Q0 expects to match
+
+Q0 is the identity gate in `docs/PRODUCTION_READ_ONLY_SCHEMA_CHECK.sql`. Its fields are:
+
+| Q0 field | Meaning | Compared against |
+|---|---|---|
+| `database_name` (`current_database()`) | Database the session is attached to | Configured production database name |
+| `session_login_role` (`session_user`) | Login role the connection authenticated as | Login username in the configured Render `DATABASE_URL` |
+| `current_role` (`current_user`) | Effective role for permission checks | **Not** the configured login identity |
+| `server_address` / `server_port` | Host endpoint as seen by the server | Expected production endpoint / connection method |
+| `server_version_num` | Server major/minor version | Expected Supabase PostgreSQL version |
+| `in_recovery` (`pg_is_in_recovery()`) | Whether the server is a standby | Expected `false` (primary) |
+
+The match Q0 requires is: **configured Render `DATABASE_URL` login username = Q0 `session_user`**, together with the expected database name, primary status, and read-only transaction. A passing Q0 means the session is the same login identity the application uses, so later schema evidence can be attributed to the serving database.
+
+### `session_user` vs `current_user`
+
+- **`session_user`** is the role the connection authenticated as. It is fixed for the life of the session and is the correct field to compare with the configured `DATABASE_URL` username.
+- **`current_user`** is the role in effect for the statement. It can change during the session, for example under `SET LOCAL ROLE authenticated` in the application middleware or inside `SECURITY DEFINER` functions. It is the right field for privilege checks but the wrong field for identifying the configured login.
+
+Comparing `current_user` to the configured username can therefore produce a false `MISMATCH`. Do not substitute it for `session_user`, and do not conclude anything about the configured login from `current_user` alone.
+
+### How to compare privately
+
+An authorized operator should, without printing, copying, or recording any identity value:
+
+1. Open the Render service environment settings and locate the `DATABASE_URL` entry privately. Read only its login username component.
+2. Use a Supabase connection method that matches the configured method (direct connection, session pooler, or transaction pooler). The same project can present different login roles depending on connection method.
+3. Run Q0 inside a read-only transaction and read `session_user` privately.
+4. Compare privately and record only the outcome word (`MATCH` or `MISMATCH`) in the evidence record. Never record the username, host, connection string, password, or token.
+5. Do not rotate credentials, change roles, or alter the connection configuration based on a mismatch alone. A mismatch may indicate the wrong connection method, the wrong project, a stale environment value, or an intended pooler identity; determining which requires evidence, not assumption.
+
+### Project, endpoint, and connection-method reminder
+
+Before repeating Q0, the operator must also confirm privately:
+
+- The Supabase project reference is exactly `qfqfyadsgmmyfcfoaozq`.
+- The project URL is `https://qfqfyadsgmmyfcfoaozq.supabase.co`.
+- The database endpoint used by Q0 belongs to that project and is not a staging, preview-branch, or restored-snapshot host.
+- The connection method (direct vs pooler) is the same one the Render service is configured to use.
+- The Render service is `blood-donor-registry-pkel` and maps to that project.
+
+SQL cannot prove the project reference; it must be confirmed from the Supabase dashboard and the Render configuration mapping.
+
+### Recorded outcomes (values intentionally omitted)
+
+| Check | Outcome |
+|---|---|
+| Configured database name vs Q0 `database_name` | `MATCH` |
+| Configured `DATABASE_URL` login username vs Q0 `session_user` | `MISMATCH` |
+| Supabase project reference `qfqfyadsgmmyfcfoaozq` (operator-confirmed) | `MATCH` |
+| Endpoint and connection method | `UNKNOWN` — pending private operator check |
+| Q0 `current_user` vs configured login | `NOT APPLICABLE` — not a valid identity comparison |
+| Server primary, transaction read-only, login not superuser | `MATCH` |
+
+### Next gate
+
+1. Resolve the identity `MISMATCH` privately using the procedure above, without changing credentials or configuration.
+2. Rerun Q0 only inside a read-only transaction, on the verified project and endpoint.
+3. Continue to Q1–Q22 **only if** every Q0 identity check passes. If Q0 still returns any `MISMATCH` or `UNKNOWN`, stop again.
+
+### Status preserved
+
+Production schema state remains **UNKNOWN**. The missing `profiles.status` error remains **UNRESOLVED**. No migration is authorized. No Q1–Q22 query has run. This section does not change that status.
 
 ---
 

@@ -2,7 +2,7 @@
 
 **Incident:** `GET /api/auth/me/` returns HTTP 500 in production.
 
-**Status:** Diagnosis confirmed; production schema state **unknown**; production **not fixed**.
+**Status:** Diagnosis confirmed; production schema state **unknown**; production **not fixed**. Investigation gate: **`HOLD`** at Q0 (session login identity `MISMATCH`; endpoint/connection method `UNKNOWN`).
 
 **Operation class of this document:** planning and review only. No database was contacted, no SQL was executed, and no migration, deployment, commit, or push was performed while producing it.
 
@@ -106,7 +106,7 @@ These are repository facts, not deployment facts.
 |---|---|
 | Failing endpoint | `GET /api/auth/me/` |
 | Production backend | `https://blood-donor-registry-pkel.onrender.com` |
-| Production frontend | `https://blood-donor-registry-wheat.vercel.app` |
+| Production frontend | `https://blood-donor-registry-wheat.vercel.app/` |
 | Observed response | HTTP 500 |
 | Observed body | `{"error":{"code":"internal_error","message":"An unexpected error occurred. Please try again later.","details":null}}` |
 | Confirmed database error | `django.db.utils.ProgrammingError: column profiles.status does not exist` |
@@ -484,11 +484,13 @@ These instructions are for an **authorized operator**, after explicit written ap
 ### 6.1 Preconditions
 
 1. Written authorization names the production project/database and the read-only investigation window.
-2. The operator independently confirms the Render service and Supabase project mapping.
-3. The operator confirms the session will connect to the intended production database, not staging, a preview branch, or a local restore.
-4. The operator confirms the session has only read capability (provider read-only SQL console, read replica, or an equivalent controlled read-only session). This plan does not supply session-configuration statements.
-5. The operator confirms no application deploy, restart, or environment change will occur during evidence capture.
-6. The operator confirms the exposed Bearer token has been revoked or will be revoked immediately.
+2. Before any connection, the operator independently confirms the Supabase project reference is `qfqfyadsgmmyfcfoaozq`, the project URL is `https://qfqfyadsgmmyfcfoaozq.supabase.co`, and the Render service `blood-donor-registry-pkel` maps to that project.
+3. The operator privately compares the configured Render `DATABASE_URL` login username with Q0 `session_user` and records only `MATCH` or `MISMATCH`. `current_user` is not the configured login identity. An identity value must never be printed, copied, or recorded.
+4. The operator confirms the session will connect to the intended production database, not staging, a preview branch, or a local restore.
+5. The operator confirms the session has only read capability (provider read-only SQL console, read replica, or an equivalent controlled read-only session). For the Q0 rerun, the operator must use a read-only transaction; this plan does not supply transaction or session-configuration statements.
+6. The operator confirms no application deploy, restart, or environment change will occur during evidence capture.
+7. The operator confirms the exposed Bearer token has been revoked or will be revoked immediately.
+8. Deployed commit identifiers for Render and Vercel must be recorded only when independently available. GitHub `main` is not proof of either deployed revision.
 
 ### 6.2 Execution order
 
@@ -535,42 +537,44 @@ Stop the investigation or remediation and escalate if any of the following occur
 ### 7.1 Identity and access
 
 1. Q0 database name/session role cannot be matched to the authorized production target.
-2. The session is connected to staging, a preview branch, a read replica with different schema, or an unknown host.
-3. The session is in recovery or the target is a restored snapshot not intended for production diagnosis.
-4. The operator cannot obtain sufficient catalog visibility for Q19.
-5. Any credential, token, or connection string would need to be printed or shared.
+2. Q0 `session_user` does not match the login username in the configured Render `DATABASE_URL`. This is the current stop; compare privately and record only `MATCH` or `MISMATCH`, never the identity value. `current_user` is not a valid substitute for `session_user`.
+3. The Supabase project reference cannot be confirmed as `qfqfyadsgmmyfcfoaozq`, or the endpoint/connection method cannot be tied to that project.
+4. The session is connected to staging, a preview branch, a read replica with different schema, or an unknown host.
+5. The session is in recovery or the target is a restored snapshot not intended for production diagnosis.
+6. The operator cannot obtain sufficient catalog visibility for Q19.
+7. Any credential, token, or connection string would need to be printed or shared.
 
 ### 7.2 Schema and relations
 
-6. More than one relation named `profiles` is visible, or the unqualified name resolves outside `public`.
-7. `public.profiles` is absent, is a view/matview/foreign table, or has an unexpected owner.
-8. `profiles.status` exists but the application still reports it missing — this indicates a different target, different database, or different deployed code. Do not apply `0012`.
-9. Some `0011` objects exist and others are missing (partial migration). Do not re-run blindly.
-10. The actual status constraint permits values outside the reviewed set, or `role` is unexpectedly `NOT NULL`.
-11. RLS is disabled on `profiles` or any lifecycle table.
+8. More than one relation named `profiles` is visible, or the unqualified name resolves outside `public`.
+9. `public.profiles` is absent, is a view/matview/foreign table, or has an unexpected owner.
+10. `profiles.status` exists but the application still reports it missing — this indicates a different target, different database, or different deployed code. Do not apply `0012`.
+11. Some `0011` objects exist and others are missing (partial migration). Do not re-run blindly.
+12. The actual status constraint permits values outside the reviewed set, or `role` is unexpectedly `NOT NULL`.
+13. RLS is disabled on `profiles` or any lifecycle table.
 
 ### 7.3 Security objects
 
-12. `bdr_api` is missing, is superuser, or has `BYPASSRLS`.
-13. `bdr_api` is a member of `service_role`, a superuser role, or another unexpected RLS-bypassing role.
-14. `PUBLIC` or `anon` can execute a privileged workflow or the trusted-session guard.
-15. `authenticated` can update `role`, `status`, `hospital_id`, or `email` on `profiles`.
-16. A `SECURITY DEFINER` function has no pinned `search_path` or an unexpected owner.
+14. `bdr_api` is missing, is superuser, or has `BYPASSRLS`.
+15. `bdr_api` is a member of `service_role`, a superuser role, or another unexpected RLS-bypassing role.
+16. `PUBLIC` or `anon` can execute a privileged workflow or the trusted-session guard.
+17. `authenticated` can update `role`, `status`, `hospital_id`, or `email` on `profiles`.
+18. A `SECURITY DEFINER` function has no pinned `search_path` or an unexpected owner.
 
 ### 7.4 Data
 
-17. Duplicate pending emails exist that would block the unique index (Q21).
-18. Stored status values fall outside the documented set (Q20).
-19. Legacy rows violate role/hospital/email/phone constraints in a way that cannot be explained (Q22).
-20. Any proposed resolution requires deleting or rewriting production rows.
+19. Duplicate pending emails exist that would block the unique index (Q21).
+20. Stored status values fall outside the documented set (Q20).
+21. Legacy rows violate role/hospital/email/phone constraints in a way that cannot be explained (Q22).
+22. Any proposed resolution requires deleting or rewriting production rows.
 
 ### 7.5 Process
 
-21. A backup/restore proof is missing or unverified.
-22. Staging identity or staging rehearsal is incomplete.
-23. Production authorization is absent, ambiguous, or limited to “make it work”.
-24. Anyone proposes: adding only `profiles.status`; applying `0012` alone; disabling RLS/JWT checks; changing roles/grants to bypass the error; using Django migrations for the Supabase schema; or mutating production before staging passes.
-25. Any requested action is outside SELECT-only read access.
+23. A backup/restore proof is missing or unverified.
+24. Staging identity or staging rehearsal is incomplete.
+25. Production authorization is absent, ambiguous, or limited to “make it work”.
+26. Anyone proposes: adding only `profiles.status`; applying `0012` alone; disabling RLS/JWT checks; changing roles/grants to bypass the error; using Django migrations for the Supabase schema; or mutating production before staging passes.
+27. Any requested action is outside SELECT-only read access.
 
 ---
 
@@ -939,9 +943,11 @@ Complete every item before any production connection or change.
 - [x] Read-only transaction capability confirmed in Q0.
 - [x] No production writes/deploys during capture; only read-only identity checks ran.
 - [x] Exposed Bearer token revocation confirmed by the operator; not independently verified.
+- [ ] Q0 `session_user` matches the configured Render `DATABASE_URL` login username (outcome-only `MATCH`).
+- [ ] Endpoint and connection method match the Render configuration for project `qfqfyadsgmmyfcfoaozq`.
 - [ ] Evidence storage location and access control defined.
 
-**Execution result (2026-12-03):** Q0 confirmed the configured database/project, primary status, read-only transaction, and non-superuser login. The `session_login_role` comparison did not match the configured connection identity. This is a STOP condition; no Q1–Q22 schema query was run. Independently confirm which session login role is expected for the selected Supabase connection before repeating Q0. Do not proceed on an assumed pooler mapping.
+**Execution result (2026-12-03):** Q0 confirmed the configured database name (`MATCH`), project mapping (`MATCH`), primary status, read-only transaction, and non-superuser login. The `session_user` comparison against the configured `DATABASE_URL` login username returned `MISMATCH`; endpoint and connection method remain `UNKNOWN`. This is a STOP condition; no Q1–Q22 schema query was run. Resolve the identity mismatch privately before repeating Q0. Do not proceed on an assumed pooler mapping.
 
 ### 12.2 Repair authorization
 
@@ -978,6 +984,8 @@ Complete every item before any production connection or change.
 | Evidence | Source | Required? |
 |---|---|---|
 | Target identity | Q0 | Yes |
+| Q0 `session_user` vs configured `DATABASE_URL` login username (outcome-only) | Q0 + private Render config | Yes — `MATCH` required |
+| Endpoint and connection method vs project `qfqfyadsgmmyfcfoaozq` | Q0 + Supabase/Render config | Yes |
 | Search-path resolution and duplicate relations | Q1, Q2 | Yes |
 | Full profile column contract | Q3 | Yes |
 | Constraints/indexes/trigger | Q4, Q5, Q6 | Yes |
@@ -1031,13 +1039,13 @@ Complete every item before any production connection or change.
 
 ## 14. Final decision
 
-**Final decision: `STOP AT Q0 — SESSION LOGIN IDENTITY MISMATCH`**
+**Final decision: `HOLD`**
 
-The operator authorized a read-only production investigation, and a read-only Q0 identity check was performed. The check stopped because the session login role did not match the configured connection identity. Production remains unfixed and its schema state remains unknown. No Q1–Q22 schema inspection, migration, deployment, or repair was performed or authorized by this decision.
+Production remediation is on hold at the Q0 identity gate. The operator authorized a read-only production investigation, and a read-only Q0 identity check was performed. It confirmed the database name, project mapping, primary status, read-only transaction, and non-superuser login, but the session login role did not match the configured connection identity and the endpoint/connection method remain unconfirmed. Under the STOP conditions in section 7.1, the investigation cannot advance past Q0. Production remains unfixed and its schema state remains unknown. No Q1–Q22 schema inspection, migration, deployment, or repair was performed or authorized by this decision.
 
 The next safe path is:
 
-1. Independently confirm the expected database session login role from the authorized Render/Supabase configuration without sharing secrets.
+1. Privately resolve the Q0 `session_user` vs configured Render `DATABASE_URL` login-username mismatch and confirm the endpoint/connection method, without sharing secrets or changing credentials on assumption.
 2. Repeat Q0 using the approved read-only session and proceed only if every identity check passes.
 3. Run Q1–Q22 in order, following each gate and STOP condition, and classify the state (A–G).
 4. If the result requires remediation, obtain staging authorization and rehearse on the verified staging target.
@@ -1098,21 +1106,28 @@ No migration, application file, checklist, runbook, or remediation document was 
 
 ## Appendix C — Outstanding operator approvals
 
-1. Authorization to connect to the named production database **read-only**.
-2. Confirmation of the production Supabase project and Render service mapping.
-3. Confirmation that the exposed Bearer token has been revoked.
-4. Authorization to run the staging rehearsal.
-5. Authorization for each production migration, in order.
-6. Authorization for any application deployment or configuration change.
-7. Approval of the backup/restore and rollback plan.
+1. Private resolution of the Q0 `session_user` vs configured `DATABASE_URL` login-username `MISMATCH`, and confirmation of the endpoint/connection method. No credential or role change is implied.
+2. Authorization to connect to the named production database **read-only**.
+3. Confirmation of the production Supabase project and Render service mapping.
+4. Confirmation that the exposed Bearer token has been revoked.
+5. Authorization to run the staging rehearsal.
+6. Authorization for each production migration, in order.
+7. Authorization for any application deployment or configuration change.
+8. Approval of the backup/restore and rollback plan.
 
-## Appendix D — Non-actions taken
+## Appendix D — Non-actions
 
-- No SQL executed.
-- No database or hosted environment accessed.
+Assistant actions while producing and updating this plan:
+
+- No SQL executed by the assistant.
+- No database or hosted environment accessed by the assistant.
 - No migration applied or generated.
 - No DDL/DML/GRANT/REVOKE/role change.
 - No credentials, tokens, or connection strings printed.
 - No `.kilo/` inspection or modification.
 - No commit, push, branch, or deployment.
 - No claim that production is fixed.
+
+Operator action, reported separately:
+
+- The operator ran Q0 once, inside a read-only transaction, against the confirmed project. It recorded `MATCH` for database name, project mapping, primary status, read-only transaction, and non-superuser login, and `MISMATCH` for the `session_user` vs configured login-username comparison. No Q1–Q22 query ran. Identity values were not shared with the assistant.

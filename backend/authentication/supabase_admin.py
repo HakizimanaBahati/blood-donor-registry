@@ -32,8 +32,73 @@ class SupabaseAdminRejected(SupabaseAdminError):
     pass
 
 
+# Stable GoTrue `error_code` values that are safe to record in diagnostics.
+# Anything else is collapsed to a generic category so provider messages, which
+# can contain submitted PII, are never written to logs.
+_PROVIDER_ERROR_CATEGORIES = frozenset(
+    {
+        "email_exists",
+        "user_already_exists",
+        "weak_password",
+        "validation_failed",
+        "signup_disabled",
+        "email_not_confirmed",
+        "over_email_send_rate_limit",
+        "over_request_rate_limit",
+        "insufficient_auth",
+        "bad_jwt",
+        "not_admin",
+    }
+)
+_DUPLICATE_ERROR_CODES = frozenset({"email_exists", "user_already_exists"})
+_DUPLICATE_MESSAGE_MARKERS = (
+    "already registered",
+    "already been registered",
+    "already exists",
+)
+
+
 def _configured() -> bool:
     return bool(settings.SUPABASE_URL and settings.SUPABASE_SERVICE_ROLE_KEY)
+
+
+def _provider_error_details(raw: bytes) -> tuple[str, str]:
+    """Return a normalized provider error code and message, never log-unsafe.
+
+    GoTrue returns a numeric HTTP-like ``code`` alongside a stable string
+    ``error_code``. Prefer ``error_code`` so duplicate responses are recognized.
+    """
+    try:
+        parsed = json.loads(raw.decode("utf-8"))
+    except (ValueError, TypeError, UnicodeDecodeError):
+        return "", ""
+    if not isinstance(parsed, dict):
+        return "", ""
+
+    candidate = parsed.get("error_code")
+    if not (isinstance(candidate, str) and candidate.strip()):
+        fallback = parsed.get("code")
+        candidate = fallback if isinstance(fallback, str) and fallback.strip() else ""
+    error_code = str(candidate or "")[:80].strip().lower()
+
+    message = parsed.get("msg") or parsed.get("message") or ""
+    return error_code, str(message)[:200].lower()
+
+
+def _safe_error_category(status: int, error_code: str) -> str:
+    if error_code in _PROVIDER_ERROR_CATEGORIES:
+        return error_code
+    if status == 429:
+        return "rate_limited"
+    if status in {401, 403}:
+        return "authorization_failed"
+    if status == 409:
+        return "conflict"
+    if status == 400:
+        return "bad_request"
+    if status == 422:
+        return "validation_failed"
+    return "unknown"
 
 
 def _request(method: str, path: str, payload: dict, *, allowed_statuses=()) -> dict:
@@ -63,21 +128,15 @@ def _request(method: str, path: str, payload: dict, *, allowed_statuses=()) -> d
         safe_code = ""
         safe_message = ""
         try:
-            parsed = json.loads(exc.read().decode("utf-8"))
-            safe_code = str(parsed.get("code") or parsed.get("error_code") or "")[:80]
-            safe_message = str(parsed.get("msg") or parsed.get("message") or "")[:120]
+            safe_code, safe_message = _provider_error_details(exc.read())
         except Exception:
             pass
+        category = _safe_error_category(exc.code, safe_code)
         logger.warning(
-            "Supabase Admin API rejected request status=%s code=%s", exc.code, safe_code or "unknown"
+            "Supabase Admin API rejected request status=%s category=%s", exc.code, category
         )
-        normalized_code = safe_code.lower()
-        normalized_message = safe_message.lower()
-        duplicate = (
-            "duplicate" in normalized_code
-            or "exists" in normalized_code
-            or "already registered" in normalized_message
-            or "already exists" in normalized_message
+        duplicate = safe_code in _DUPLICATE_ERROR_CODES or any(
+            marker in safe_message for marker in _DUPLICATE_MESSAGE_MARKERS
         )
         if exc.code in {400, 409, 422} and duplicate:
             raise DuplicateAuthUser("An account already exists for this email.") from None

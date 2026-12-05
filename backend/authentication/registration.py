@@ -1,5 +1,6 @@
 """Public registration orchestration across Supabase Auth and the SQL schema."""
 import logging
+import re
 
 from django.conf import settings
 from django.db import connection, transaction
@@ -17,9 +18,31 @@ REGISTRATION_CREATED = "created"
 REGISTRATION_DUPLICATE = "duplicate"
 REGISTRATION_UNAVAILABLE = "unavailable"
 
+_SQLSTATE_RE = re.compile(r"^[0-9A-Z]{5}$")
+
 
 class _DuplicateProfile(Exception):
     """Internal signal: a profile already exists for this registration."""
+
+
+def _safe_sqlstate(exc: BaseException) -> str:
+    """Return a validated SQLSTATE from an exception chain, or an empty string.
+
+    The value is a five-character code (for example ``42883`` when
+    ``bdr_create_registration`` is missing or ``42703`` when a column is
+    missing). Exception text is never read so submitted data cannot leak.
+    """
+    seen: set[int] = set()
+    current: BaseException | None = exc
+    while current is not None and id(current) not in seen:
+        seen.add(id(current))
+        for attribute in ("pgcode", "sqlstate"):
+            value = getattr(current, attribute, None)
+            if isinstance(value, str) and _SQLSTATE_RE.match(value):
+                return value
+        current = current.__cause__ or current.__context__
+    return ""
+
 
 
 def _create_pending_profile(user_id, full_name: str, email: str, phone: str) -> bool:

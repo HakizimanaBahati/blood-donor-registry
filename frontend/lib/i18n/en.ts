@@ -77,6 +77,12 @@ const en = {
     title: "Sign in",
     description: "Use your Supabase account. Roles and permissions are resolved by the API.",
     checkingSession: "Checking your session…",
+    roleSelectionLabel: "Sign in as",
+    roleSelectionHint: "Choose the role assigned to your account.",
+    roleMismatch: "This account is not assigned the selected role. Choose the correct role and try again.",
+    roleMismatchSignOutFailed:
+      "This account does not match the selected role, and sign-out did not complete. Please try again.",
+    roleRequired: "Choose Admin or Hospital before signing in.",
     signInButton: "Sign in with Supabase",
     signingIn: "Signing in…",
     forgotPassword: "Forgot password?",

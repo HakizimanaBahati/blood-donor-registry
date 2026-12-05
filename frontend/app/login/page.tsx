@@ -13,6 +13,7 @@ import { postLoginPath } from "@/lib/navigation";
 import type { TranslationKey } from "@/lib/i18n";
 import { isDevLoginEnabled } from "@/lib/supabase";
 import type { DemoUser } from "@/services/auth";
+import type { Role } from "@/types";
 
 const DEMO_USERS: { key: DemoUser; label: TranslationKey; hint: TranslationKey }[] = [
   { key: "admin", label: "login.adminLabel", hint: "login.adminHint" },
@@ -24,23 +25,24 @@ function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const nextPath = searchParams.get("next");
-  const { profile, status, error, signInWithPassword, signInWithDemo } = useAuth();
+  const { profile, status, error, signInWithPassword, signInWithDemo, signOut } = useAuth();
   const { t } = useI18n();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [localError, setLocalError] = useState<TranslationKey | null>(null);
+  const [selectedRole, setSelectedRole] = useState<Role | null>(null);
 
   useEffect(() => {
     if (status === "recovery") {
       router.replace("/auth/reset-password");
       return;
     }
-    if (status === "authenticated" && profile) {
+    if (status === "authenticated" && profile && !busy && !localError) {
       router.replace(postLoginPath(nextPath, profile.role));
     }
-  }, [status, profile, nextPath, router]);
+  }, [status, profile, nextPath, router, busy, localError]);
 
   // Keep the provider's specific error (for example, a CORS/network failure
   // from /api/auth/me/) visible instead of replacing it with a credential hint.
@@ -50,9 +52,23 @@ function LoginForm() {
 
   async function handlePasswordSignIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!selectedRole) {
+      setLocalError("login.roleRequired");
+      return;
+    }
     setBusy("password");
     setLocalError(null);
     const result = await signInWithPassword(email, password);
+    if (result && result.role !== selectedRole) {
+      try {
+        await signOut();
+        setLocalError("login.roleMismatch");
+      } catch {
+        setLocalError("login.roleMismatchSignOutFailed");
+      }
+      setBusy(null);
+      return;
+    }
     setBusy(null);
     if (!result) setLocalError("login.signInFailed");
   }
@@ -100,6 +116,36 @@ function LoginForm() {
           ) : null}
 
           <form onSubmit={handlePasswordSignIn} className="mt-6 space-y-4">
+            <fieldset className="space-y-2" disabled={Boolean(busy)}>
+              <legend className="block text-sm font-medium text-slate-700">{t("login.roleSelectionLabel")}</legend>
+              <p className="text-xs text-slate-500">{t("login.roleSelectionHint")}</p>
+              <div className="grid grid-cols-2 gap-3">
+                {([
+                  { value: "admin", label: "adminUsers.adminRole" },
+                  { value: "hospital", label: "adminUsers.hospitalRole" },
+                ] as const).map((role) => (
+                  <label
+                    key={role.value}
+                    className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2.5 text-sm ${
+                      selectedRole === role.value
+                        ? "border-rose-500 bg-rose-50 text-rose-800"
+                        : "border-slate-300 text-slate-700 hover:border-rose-300"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="login-role"
+                      value={role.value}
+                      required
+                      checked={selectedRole === role.value}
+                      onChange={() => setSelectedRole(role.value)}
+                      className="accent-rose-600"
+                    />
+                    {t(role.label)}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
             <div>
               <label htmlFor="email" className="block text-sm font-medium text-slate-700">
                 {t("common.email")}

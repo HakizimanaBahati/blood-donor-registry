@@ -77,6 +77,12 @@ const fr = {
     title: "Connexion",
     description: "Utilisez votre compte Supabase. Les rôles et les permissions sont déterminés par l'API.",
     checkingSession: "Vérification de votre session…",
+    roleSelectionLabel: "Se connecter en tant que",
+    roleSelectionHint: "Choisissez le rôle attribué à votre compte.",
+    roleMismatch: "Ce compte n'a pas le rôle sélectionné. Choisissez le bon rôle et réessayez.",
+    roleMismatchSignOutFailed:
+      "Ce compte ne correspond pas au rôle sélectionné et la déconnexion a échoué. Veuillez réessayer.",
+    roleRequired: "Choisissez Administrateur ou Hôpital avant de vous connecter.",
     signInButton: "Se connecter avec Supabase",
     signingIn: "Connexion en cours…",
     forgotPassword: "Mot de passe oublié ?",

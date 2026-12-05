@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const ACCESS_TOKEN = "access-token-do-not-display";
@@ -15,7 +15,6 @@ const mocks = vi.hoisted(() => ({
   signOut: vi.fn(),
   onAuthStateChange: vi.fn(),
   unsubscribe: vi.fn(),
-  resetPasswordForEmail: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -33,7 +32,6 @@ vi.mock("@/lib/supabase", () => ({
       signInWithPassword: mocks.signInWithPassword,
       signOut: mocks.signOut,
       onAuthStateChange: mocks.onAuthStateChange,
-      resetPasswordForEmail: mocks.resetPasswordForEmail,
     },
   },
 }));
@@ -56,7 +54,6 @@ describe("login error distinction", () => {
     mocks.getAccessToken.mockResolvedValue(null);
     mocks.requestLogout.mockResolvedValue({ message: "ok" });
     mocks.signOut.mockResolvedValue({ error: null });
-    mocks.resetPasswordForEmail.mockResolvedValue({ error: null });
     mocks.onAuthStateChange.mockImplementation(() => ({
       data: { subscription: { unsubscribe: mocks.unsubscribe } },
     }));
@@ -79,6 +76,7 @@ describe("login error distinction", () => {
   }
 
   async function submitPasswordForm() {
+    fireEvent.click(screen.getByRole("radio", { name: "Administrator" }));
     fireEvent.change(screen.getByLabelText("Email"), {
       target: { value: "donor@example.com" },
     });
@@ -134,5 +132,57 @@ describe("login error distinction", () => {
     expect(alert).not.toHaveTextContent("Cannot reach the API");
     expect(mocks.fetchProfile).not.toHaveBeenCalled();
     expect(renderedLogs()).not.toContain("correct horse battery staple");
+  });
+
+  it("rejects a hospital account when Admin was selected", async () => {
+    mocks.signInWithPassword.mockResolvedValue({
+      data: { session: { access_token: ACCESS_TOKEN } },
+      error: null,
+    });
+    mocks.fetchProfile.mockResolvedValue({
+      id: "hospital-user",
+      full_name: "Hospital User",
+      role: "hospital",
+      hospital_id: "hospital-1",
+    });
+
+    render(
+      <AuthProvider>
+        <LoginPage />
+      </AuthProvider>,
+    );
+
+    await submitPasswordForm();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "This account is not assigned the selected role. Choose the correct role and try again.",
+    );
+    expect(mocks.signOut).toHaveBeenCalled();
+    expect(mocks.replace).not.toHaveBeenCalledWith("/hospital/dashboard");
+    expect(renderedLogs()).not.toContain(ACCESS_TOKEN);
+  });
+
+  it("redirects to the selected role when the account role matches", async () => {
+    mocks.signInWithPassword.mockResolvedValue({
+      data: { session: { access_token: ACCESS_TOKEN } },
+      error: null,
+    });
+    mocks.fetchProfile.mockResolvedValue({
+      id: "admin-user",
+      full_name: "Admin User",
+      role: "admin",
+      hospital_id: null,
+    });
+
+    render(
+      <AuthProvider>
+        <LoginPage />
+      </AuthProvider>,
+    );
+
+    await submitPasswordForm();
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/admin/dashboard"));
   });
 });

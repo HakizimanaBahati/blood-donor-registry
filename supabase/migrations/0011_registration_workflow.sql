@@ -1,16 +1,21 @@
 -- 0011_registration_workflow.sql
 -- Registration lifecycle, audit events and a durable notification outbox.
 --
--- ── Idempotent bdr_api bootstrap/repair ─────────────────────────────────────
--- Databases that applied 0001 before bdr_api was introduced do not replay the
--- edited 0001. Repair the role here so fresh and upgraded databases reach the
--- same least-privilege trusted-session state before anything grants to it.
+-- ── Idempotent bdr_api bootstrap/validation ──────────────────────────────────
+-- Supabase SQL Editor cannot ALTER existing roles. Create bdr_api if absent;
+-- otherwise verify its attributes without mutating the existing role.
 DO $bootstrap$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'bdr_api') THEN
         CREATE ROLE bdr_api LOGIN NOINHERIT NOSUPERUSER NOREPLICATION NOBYPASSRLS;
-    ELSE
-        ALTER ROLE bdr_api LOGIN NOINHERIT NOSUPERUSER NOREPLICATION NOBYPASSRLS;
+    ELSIF EXISTS (
+        SELECT 1
+        FROM pg_roles
+        WHERE rolname = 'bdr_api'
+          AND (rolsuper OR NOT rolcanlogin OR rolinherit OR rolreplication OR rolbypassrls)
+    ) THEN
+        RAISE EXCEPTION
+            'bdr_api role attributes are unsafe; require LOGIN, NOINHERIT, NOSUPERUSER, NOREPLICATION, NOBYPASSRLS';
     END IF;
 END
 $bootstrap$;

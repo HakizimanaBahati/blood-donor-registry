@@ -42,10 +42,10 @@ function LoginForm() {
       router.replace("/auth/reset-password");
       return;
     }
-    if (status === "authenticated" && profile) {
+    if (status === "authenticated" && profile && !showForgotPassword) {
       router.replace(postLoginPath(nextPath, profile.role));
     }
-  }, [status, profile, nextPath, router]);
+  }, [status, profile, nextPath, router, showForgotPassword]);
 
   // Keep the provider's specific error (for example, a CORS/network failure
   // from /api/auth/me/) visible instead of replacing it with a credential hint.

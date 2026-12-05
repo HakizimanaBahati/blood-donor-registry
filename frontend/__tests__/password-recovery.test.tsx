@@ -117,6 +117,35 @@ describe("password recovery flow", () => {
     }
   }
 
+  it("keeps the password recovery form open when the initial auth check finds an admin session", async () => {
+    let resolveToken: (token: string | null) => void = () => {};
+    mocks.getAccessToken.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveToken = resolve;
+        }),
+    );
+    mocks.fetchProfile.mockResolvedValue({
+      id: "admin-id",
+      full_name: "Admin",
+      role: "admin",
+      status: "active",
+      hospital_id: null,
+    });
+
+    render(
+      <AuthProvider>
+        <LoginPage />
+      </AuthProvider>,
+    );
+
+    fireEvent.click(await screen.findByText("Forgot password?"));
+    await act(async () => resolveToken("admin-token"));
+
+    expect(await screen.findByLabelText("Email for password reset")).toBeInTheDocument();
+    expect(mocks.replace).not.toHaveBeenCalledWith("/admin/dashboard");
+  });
+
   it("requests recovery email and shows generic success message", async () => {
     mocks.resetPasswordForEmail.mockResolvedValue({ data: {}, error: null });
 

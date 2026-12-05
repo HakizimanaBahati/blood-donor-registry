@@ -16,7 +16,6 @@ const mocks = vi.hoisted(() => ({
   devLogin: vi.fn(),
   signInWithPassword: vi.fn(),
   signOut: vi.fn(),
-  resetPasswordForEmail: vi.fn(),
   exchangeCodeForSession: vi.fn(),
   getSession: vi.fn(),
   updateUser: vi.fn(),
@@ -40,7 +39,6 @@ vi.mock("@/lib/supabase", () => ({
     auth: {
       signInWithPassword: mocks.signInWithPassword,
       signOut: mocks.signOut,
-      resetPasswordForEmail: mocks.resetPasswordForEmail,
       exchangeCodeForSession: mocks.exchangeCodeForSession,
       getSession: mocks.getSession,
       updateUser: mocks.updateUser,
@@ -117,7 +115,7 @@ describe("password recovery flow", () => {
     }
   }
 
-  it("keeps the password recovery form open when the initial auth check finds an admin session", async () => {
+  it("redirects to the admin dashboard when the initial auth check finds an admin session", async () => {
     let resolveToken: (token: string | null) => void = () => {};
     mocks.getAccessToken.mockImplementation(
       () =>
@@ -139,67 +137,10 @@ describe("password recovery flow", () => {
       </AuthProvider>,
     );
 
-    fireEvent.click(await screen.findByText("Forgot password?"));
+    expect(screen.queryByText("Forgot password?")).not.toBeInTheDocument();
     await act(async () => resolveToken("admin-token"));
 
-    expect(await screen.findByLabelText("Email for password reset")).toBeInTheDocument();
-    expect(mocks.replace).not.toHaveBeenCalledWith("/admin/dashboard");
-  });
-
-  it("requests recovery email and shows generic success message", async () => {
-    mocks.resetPasswordForEmail.mockResolvedValue({ data: {}, error: null });
-
-    render(
-      <AuthProvider>
-        <LoginPage />
-      </AuthProvider>,
-    );
-
-    await waitFor(() => expect(screen.getByText("Forgot password?")).toBeInTheDocument());
-    fireEvent.click(screen.getByText("Forgot password?"));
-    fireEvent.change(screen.getByLabelText("Email for password reset"), {
-      target: { value: "admin@example.com" },
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByText("Send password reset link"));
-    });
-
-    await waitFor(() =>
-      expect(
-        screen.getByText("If an account exists for that email address, a password reset link has been sent."),
-      ).toBeInTheDocument(),
-    );
-    expect(mocks.resetPasswordForEmail).toHaveBeenCalledWith(
-      "admin@example.com",
-      expect.objectContaining({ redirectTo: expect.stringContaining("/auth/callback") }),
-    );
-    expectNoSensitiveLogs(["password123", "admin@example.com-password"]);
-  });
-
-  it("shows safe generic error when recovery email request fails", async () => {
-    mocks.resetPasswordForEmail.mockResolvedValue({ data: null, error: { message: "rate limited" } });
-
-    render(
-      <AuthProvider>
-        <LoginPage />
-      </AuthProvider>,
-    );
-
-    await waitFor(() => expect(screen.getByText("Forgot password?")).toBeInTheDocument());
-    fireEvent.click(screen.getByText("Forgot password?"));
-    fireEvent.change(screen.getByLabelText("Email for password reset"), {
-      target: { value: "missing@example.com" },
-    });
-    await act(async () => {
-      fireEvent.click(screen.getByText("Send password reset link"));
-    });
-
-    await waitFor(() =>
-      expect(
-        screen.getByText("Unable to send a password reset email right now. Please try again later."),
-      ).toBeInTheDocument(),
-    );
-    expect(screen.queryByText(/rate limited/i)).not.toBeInTheDocument();
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/admin/dashboard"));
   });
 
   it("handles callback with valid authorization code", async () => {

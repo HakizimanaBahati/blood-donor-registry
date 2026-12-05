@@ -1,9 +1,10 @@
-from rest_framework.exceptions import APIException
+from rest_framework.exceptions import APIException, ValidationError
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from authentication.registration import (
+    REGISTRATION_INVALID_INPUT,
     REGISTRATION_UNAVAILABLE,
     register_user,
 )
@@ -39,6 +40,10 @@ class RegisterView(APIView):
             phone=data["phone"],
             password=data["password"],
         )
+        if result == REGISTRATION_INVALID_INPUT:
+            raise ValidationError(
+                {"password": ["The account provider did not accept this password."]}
+            )
         if result == REGISTRATION_UNAVAILABLE:
             raise RegistrationUnavailable() from None
         # The same 202 response is used for a duplicate email to avoid enumeration.

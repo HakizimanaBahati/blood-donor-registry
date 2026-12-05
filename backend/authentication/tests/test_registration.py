@@ -130,6 +130,23 @@ class RegistrationApiTests(APITestCase):
         self.assertFalse(Profile.objects.filter(email="applicant@example.com").exists())
         self.assertFalse(NotificationOutbox.objects.exists())
 
+    @override_settings(
+        SUPABASE_URL="https://example.supabase.co", SUPABASE_SERVICE_ROLE_KEY="server-only-test-key"
+    )
+    def test_supabase_weak_password_is_validation_error_not_unavailable(self):
+        error = HTTPError(
+            "https://example.supabase.co/auth/v1/admin/users",
+            422,
+            "Unprocessable Entity",
+            {},
+            BytesIO(b'{"code":"weak_password","msg":"Password does not meet provider policy"}'),
+        )
+        with patch("authentication.supabase_admin.urlopen", side_effect=error):
+            response = self.client.post(reverse("auth-register"), registration_payload(), format="json")
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.data["error"]["code"], "validation_error")
+        self.assertFalse(Profile.objects.filter(email="applicant@example.com").exists())
+
     def test_profile_failure_compensates_auth_user(self):
         with patch(
             "authentication.registration._create_pending_profile",

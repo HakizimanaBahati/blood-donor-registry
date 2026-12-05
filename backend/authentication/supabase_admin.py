@@ -32,6 +32,14 @@ class SupabaseAdminRejected(SupabaseAdminError):
     pass
 
 
+class SupabaseAdminValidationRejected(SupabaseAdminRejected):
+    """Provider rejection caused by submitted account data, not service availability."""
+
+    def __init__(self, category: str):
+        super().__init__("The account provider rejected the submitted data.")
+        self.category = category
+
+
 # Stable GoTrue `error_code` values that are safe to record in diagnostics.
 # Anything else is collapsed to a generic category so provider messages, which
 # can contain submitted PII, are never written to logs.
@@ -140,6 +148,8 @@ def _request(method: str, path: str, payload: dict, *, allowed_statuses=()) -> d
         )
         if exc.code in {400, 409, 422} and duplicate:
             raise DuplicateAuthUser("An account already exists for this email.") from None
+        if exc.code in {400, 422} and safe_code in {"weak_password", "validation_failed"}:
+            raise SupabaseAdminValidationRejected(safe_code) from None
         raise SupabaseAdminRejected("The account provider rejected the request.") from None
     except (URLError, TimeoutError, OSError):
         logger.warning("Supabase Admin API unavailable")

@@ -17,6 +17,7 @@ logger = logging.getLogger(__name__)
 REGISTRATION_CREATED = "created"
 REGISTRATION_DUPLICATE = "duplicate"
 REGISTRATION_UNAVAILABLE = "unavailable"
+REGISTRATION_INVALID_INPUT = "invalid_input"
 
 _SQLSTATE_RE = re.compile(r"^[0-9A-Z]{5}$")
 
@@ -106,6 +107,8 @@ def register_user(*, full_name: str, email: str, phone: str, password: str) -> s
         )
     except supabase_admin.DuplicateAuthUser:
         return REGISTRATION_DUPLICATE
+    except supabase_admin.SupabaseAdminValidationRejected:
+        return REGISTRATION_INVALID_INPUT
     except (supabase_admin.SupabaseAdminUnavailable, supabase_admin.SupabaseAdminRejected):
         return REGISTRATION_UNAVAILABLE
 

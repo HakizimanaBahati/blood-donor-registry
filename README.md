@@ -6,7 +6,7 @@ PostgreSQL/Auth backs a Django REST Framework API, which a Next.js App Router da
 consumes.
 
 > **Status:** Phases 1–7 plus the registration/approval workflow are complete and locally
-> verified. Database assertions, 215 Django tests, 78 frontend tests, lint, type-check and
+> verified. Database assertions, 257 Django tests, 82 frontend tests, lint, type-check and
 > production build all pass. Hosted Supabase migration/grant verification remains an operator
 > action; local tests do not verify hosted state. The interface
 > supports English, Kinyarwanda and French. See
@@ -49,7 +49,7 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the ERD and request seque
 | Layer | Technologies |
 |---|---|
 | Database | Supabase PostgreSQL, SQL migrations, RLS, seed data |
-| API | Python 3.14, Django 6.1.3, DRF 3.18.3, PyJWT, psycopg 3 |
+| API | Python 3.14, Django 6.1.3, DRF 3.18.3, PyJWT, psycopg 3, optional paid Gemini API |
 | Frontend | Next.js 16.4.6, React 19.3.1, TypeScript 5.9.3, Tailwind 4.3.5 |
 | Charts / icons | Recharts 3.11.0, lucide-react 1.75.0 |
 | Tests | Django `TestCase`, Vitest 5.1.0, Testing Library, SQL assertions |
@@ -57,7 +57,7 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the ERD and request seque
 ## Repository layout
 
 ```text
-backend/     Django project, JWT auth, RBAC, registration workflow, 215 tests
+backend/     Django project, JWT auth, RBAC, registration workflow, 257 tests
 frontend/    Next.js App Router pages, components, API client, Vitest tests
 supabase/    Migrations, RLS, fictional seed data and SQL verification script
 scripts/     Isolated local PostgreSQL cluster + migration runner
@@ -150,13 +150,9 @@ deployments must disable it and use Supabase Auth.
 
 ### Password recovery
 
-With a real Supabase project configured, the login page offers **Forgot password?**.
-It calls Supabase Auth `resetPasswordForEmail` with a generic success message that does
-not reveal whether an account exists. Supabase redirects to `/auth/callback`, which
-exchanges the code for a session and places the app in a dedicated `recovery` state.
-`/auth/reset-password` then accepts a new password, calls `updateUser`, and redirects to
-the role dashboard after the server profile is refreshed. Invalid or expired links are
-handled with safe, generic messages; no tokens or password values are logged.
+The login page intentionally has no password-reset action. The existing
+`/auth/callback` and `/auth/reset-password` routes can still process a valid Supabase
+recovery link, but this application does not currently provide a way to request one.
 
 ### Registration and account approval
 
@@ -176,15 +172,41 @@ To move the schema and data into your own Supabase project without sharing datab
 follow [`docs/SUPABASE_SETUP.md`](docs/SUPABASE_SETUP.md). It lists the exact migration order, the
 role-assignment SQL for real Auth users, and verification queries for the SQL Editor.
 
+### AI assistant and aggregate analysis
+
+Authenticated users can open the assistant from the bottom-right of the dashboard. It
+answers portal workflow questions and summarizes aggregate registry counts; it does not
+receive donor rows or personal contact data. Groups smaller than five are suppressed.
+Hospital users receive registry-wide donor aggregates and only their own request
+aggregates. The assistant does not provide medical advice or individual donor eligibility
+decisions.
+
+The assistant is disabled unless the backend has both a Gemini API key and an explicit
+paid-service acknowledgement. Configure these only in the backend deployment's secret
+environment (for example Render), never in Vercel or a `NEXT_PUBLIC_*` variable:
+
+```text
+GEMINI_API_KEY=<server-side Gemini API key>
+GEMINI_PAID_SERVICE=true
+GEMINI_MODEL=gemini-3.5-flash-lite
+AI_ASSISTANT_RATE_LIMIT=10/minute
+```
+
+Before setting `GEMINI_PAID_SERVICE=true`, confirm that the Gemini API project is on a paid
+plan. The app sends each question and the applicable aggregate counts to Google's Gemini
+API. It does not store chat history; users must not submit donor/hospital names, contact
+details, account data, or medical information. See
+[`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md#gemini-assistant) for production configuration.
+
 ## Verification
 
 | Check | Command | Expected result |
 |---|---|---|
 | SQL schema + RLS | `.\scripts\apply-local-migrations.ps1` | `ALL DATABASE ASSERTIONS PASSED` |
-| Backend | `Push-Location backend; & "..\.venv\Scripts\python.exe" manage.py test --verbosity 1 --noinput; Pop-Location` | `Ran 215 tests ... OK` |
+| Backend | `Push-Location backend; & "..\.venv\Scripts\python.exe" manage.py test --verbosity 1 --noinput; Pop-Location` | `Ran 257 tests ... OK` |
 | Frontend types | `Push-Location frontend; npm run typecheck; Pop-Location` | no errors |
 | Frontend lint | `Push-Location frontend; npm run lint; Pop-Location` | no errors |
-| Frontend tests | `Push-Location frontend; npm test -- --run --no-file-parallelism --maxWorkers=1 --testTimeout=15000; Pop-Location` | 17 files, 78 tests passed |
+| Frontend tests | `Push-Location frontend; npm test -- --run --no-file-parallelism --maxWorkers=1 --testTimeout=15000; Pop-Location` | 18 files, 82 tests passed |
 | Frontend build | `Push-Location frontend; $env:NEXT_PUBLIC_API_BASE_URL = "https://blood-donor-registry-pkel.onrender.com"; npm run build; Pop-Location` | 18 routes generated (including `/register` and `/admin/users`) |
 | API smoke checks | see [`docs/CURL_TESTS.md`](docs/CURL_TESTS.md) | 200 search; 400 ineligible donor |
 
@@ -224,6 +246,7 @@ this workspace; `npm test -- --run` can time out under parallel load.
 | GET | `/api/hospitals/{id}/` | Hospital detail |
 | GET | `/api/analytics/donors-per-blood-type/` | Counts for all eight blood types |
 | GET | `/api/analytics/summary/` | Dashboard cards + recent visible requests |
+| GET / POST | `/api/analytics/assistant/` | Assistant availability / aggregate-only AI response |
 
 Full request/response schemas and error envelopes are in
 [`docs/API_DOCUMENTATION.md`](docs/API_DOCUMENTATION.md).
@@ -247,6 +270,8 @@ Full request/response schemas and error envelopes are in
 - Only `.env.example` files are committed. `.env`, `.env.local`, keys and tokens are ignored.
 - All seed identities and contact numbers are clearly marked `[TEST]` and fictional.
 - No real Supabase credentials were supplied or invented during this build.
+- Gemini credentials stay on the backend; the assistant sends only a question plus
+  privacy-filtered aggregate counts to a paid Gemini API and keeps no chat history.
 - CORS allows only configured frontend origins; authentication uses bearer tokens, not cookies.
 - API errors use a uniform envelope and never leak stack traces or database details.
 

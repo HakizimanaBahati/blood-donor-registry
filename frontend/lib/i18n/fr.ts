@@ -85,14 +85,6 @@ const fr = {
     roleRequired: "Choisissez Administrateur ou Hôpital avant de vous connecter.",
     signInButton: "Se connecter avec Supabase",
     signingIn: "Connexion en cours…",
-    forgotPassword: "Mot de passe oublié ?",
-    backToSignIn: "Retour à la connexion",
-    resetEmailLabel: "E-mail pour la réinitialisation",
-    resetSent: "Si un compte existe pour cette adresse, un lien de réinitialisation a été envoyé.",
-    resetEmailError:
-      "Impossible d'envoyer l'e-mail de réinitialisation pour le moment. Veuillez réessayer plus tard.",
-    sendingLink: "Envoi du lien…",
-    sendLink: "Envoyer le lien de réinitialisation",
     demoAccounts: "Comptes de démonstration hors ligne",
     demoDescription:
       "Réservé au développement. Ces boutons appellent le point de connexion local de Django ; le déploiement réel doit utiliser Supabase Auth.",
@@ -305,6 +297,27 @@ const fr = {
     eligibleDonors: "Donneurs éligibles",
     ineligibleDonors: "Donneurs non éligibles",
     requestsInScope: "Demandes dans le périmètre",
+  },
+  assistant: {
+    title: "Assistant du registre",
+    subtitle: "Statistiques agrégées",
+    open: "Ouvrir l'assistant du registre",
+    close: "Fermer l'assistant du registre",
+    privacyNotice:
+      "Votre question et les effectifs agrégés sont envoyés à l'API Gemini payante configurée. N'incluez aucun nom de donneur ou d'hôpital, coordonnées, donnée de compte ou information médicale. L'application n'enregistre pas les conversations.",
+    checking: "Vérification de la disponibilité de l'assistant…",
+    unavailable: "L'assistant n'est pas configuré. Contactez votre administrateur.",
+    statusFailed: "Impossible de vérifier la disponibilité de l'assistant.",
+    retry: "Réessayer",
+    welcome:
+      "Posez une question sur les tendances agrégées du registre ou sur l'utilisation du portail. L'assistant ne prend aucune décision clinique ou d'éligibilité.",
+    inputLabel: "Interroger l'assistant du registre",
+    placeholder: "Question sur les statistiques agrégées…",
+    send: "Envoyer le message",
+    sending: "Génération d'une réponse…",
+    sendFailed: "L'assistant n'a pas pu répondre. Veuillez réessayer plus tard.",
+    privacyRejected:
+      "Retirez les noms de donneurs ou d'hôpitaux, les adresses e-mail et les numéros de téléphone avant l'envoi.",
   },
   profile: {
     title: "Profil",

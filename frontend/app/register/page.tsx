@@ -116,8 +116,9 @@ export default function RegisterPage() {
                 autoComplete="name"
                 value={fullName}
                 onChange={(event) => setFullName(event.target.value)}
+                disabled={busy}
                 placeholder={t("registration.fullNamePlaceholder")}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-rose-500"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-100 disabled:bg-slate-50"
               />
             </div>
 
@@ -132,8 +133,9 @@ export default function RegisterPage() {
                 autoComplete="email"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
+                disabled={busy}
                 placeholder={t("registration.emailPlaceholder")}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-rose-500"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-100 disabled:bg-slate-50"
               />
             </div>
 
@@ -148,8 +150,9 @@ export default function RegisterPage() {
                 autoComplete="tel"
                 value={phone}
                 onChange={(event) => setPhone(event.target.value)}
+                disabled={busy}
                 placeholder={t("registration.phonePlaceholder")}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-rose-500"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-100 disabled:bg-slate-50"
               />
             </div>
 
@@ -161,13 +164,21 @@ export default function RegisterPage() {
                 id="register-password"
                 type="password"
                 required
+                minLength={12}
                 autoComplete="new-password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-rose-500"
+                disabled={busy}
+                aria-describedby="register-password-hint register-password-requirements"
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-100 disabled:bg-slate-50"
               />
-              <p className="mt-1 text-xs text-slate-500">{t("registration.passwordHint")}</p>
-              <div className="mt-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
+              <p id="register-password-hint" className="mt-1 text-xs text-slate-500">
+                {t("registration.passwordHint")}
+              </p>
+              <div
+                id="register-password-requirements"
+                className="mt-2 rounded-lg border border-slate-200 bg-slate-50 p-3"
+              >
                 <p className="text-xs font-semibold text-slate-700">{t("registration.passwordRequirementsTitle")}</p>
                 <ul className="mt-2 grid gap-1 sm:grid-cols-2">
                   {requirements.map((requirement) => (
@@ -200,14 +211,15 @@ export default function RegisterPage() {
                 autoComplete="new-password"
                 value={confirmPassword}
                 onChange={(event) => setConfirmPassword(event.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-rose-500"
+                disabled={busy}
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-100 disabled:bg-slate-50"
               />
             </div>
 
             <button
               type="submit"
               disabled={busy}
-              className="w-full rounded-lg bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+              className="w-full rounded-lg bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-rose-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600 disabled:opacity-50"
             >
               {busy ? t("registration.submitting") : t("registration.submit")}
             </button>

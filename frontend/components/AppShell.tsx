@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 
+import { AssistantChat } from "@/components/AssistantChat";
 import { useAuth } from "@/components/AuthProvider";
 import { LanguageSelector } from "@/components/LanguageSelector";
 import { useI18n } from "@/components/I18nProvider";
@@ -134,6 +135,7 @@ export function AppShell({
       <footer className="border-t border-slate-200 py-6 text-center text-xs text-slate-400">
         {t("appShell.footer")}
       </footer>
+      <AssistantChat />
     </div>
   );
 }

@@ -85,13 +85,6 @@ const en = {
     roleRequired: "Choose Admin or Hospital before signing in.",
     signInButton: "Sign in with Supabase",
     signingIn: "Signing in…",
-    forgotPassword: "Forgot password?",
-    backToSignIn: "Back to sign in",
-    resetEmailLabel: "Email for password reset",
-    resetSent: "If an account exists for that email address, a password reset link has been sent.",
-    resetEmailError: "Unable to send a password reset email right now. Please try again later.",
-    sendingLink: "Sending reset link…",
-    sendLink: "Send password reset link",
     demoAccounts: "Offline demo accounts",
     demoDescription:
       "Development only. These buttons call the local Django dev-login endpoint; real deployments must use Supabase Auth.",
@@ -299,6 +292,27 @@ const en = {
     eligibleDonors: "Eligible donors",
     ineligibleDonors: "Ineligible donors",
     requestsInScope: "Requests in scope",
+  },
+  assistant: {
+    title: "Registry assistant",
+    subtitle: "Aggregate insights",
+    open: "Open registry assistant",
+    close: "Close registry assistant",
+    privacyNotice:
+      "Your question and aggregate counts are sent to the configured paid Gemini API. Do not enter donor or hospital names, contact details, account data, or medical information. Chats are not saved by this app.",
+    checking: "Checking assistant availability…",
+    unavailable: "The assistant is not configured. Contact your administrator.",
+    statusFailed: "Could not check assistant availability.",
+    retry: "Try again",
+    welcome:
+      "Ask about aggregate registry trends or how to use the portal. The assistant does not make clinical or donor eligibility decisions.",
+    inputLabel: "Ask the registry assistant",
+    placeholder: "Ask about aggregate registry data…",
+    send: "Send message",
+    sending: "Generating a response…",
+    sendFailed: "The assistant could not respond. Please try again later.",
+    privacyRejected:
+      "Remove donor or hospital names, email addresses, and phone numbers before sending.",
   },
   profile: {
     title: "Profile",

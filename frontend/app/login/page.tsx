@@ -116,9 +116,15 @@ function LoginForm() {
           ) : null}
 
           <form onSubmit={handlePasswordSignIn} className="mt-6 space-y-4">
-            <fieldset className="space-y-2" disabled={Boolean(busy)}>
+            <fieldset
+              className="space-y-2"
+              disabled={Boolean(busy)}
+              aria-describedby="login-role-hint"
+            >
               <legend className="block text-sm font-medium text-slate-700">{t("login.roleSelectionLabel")}</legend>
-              <p className="text-xs text-slate-500">{t("login.roleSelectionHint")}</p>
+              <p id="login-role-hint" className="text-xs text-slate-500">
+                {t("login.roleSelectionHint")}
+              </p>
               <div className="grid grid-cols-2 gap-3">
                 {([
                   { value: "admin", label: "adminUsers.adminRole" },
@@ -139,7 +145,7 @@ function LoginForm() {
                       required
                       checked={selectedRole === role.value}
                       onChange={() => setSelectedRole(role.value)}
-                      className="accent-rose-600"
+                      className="accent-rose-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600"
                     />
                     {t(role.label)}
                   </label>
@@ -157,7 +163,8 @@ function LoginForm() {
                 autoComplete="email"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-rose-500"
+                disabled={Boolean(busy)}
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-100 disabled:bg-slate-50"
                 placeholder={t("login.emailPlaceholder")}
               />
             </div>
@@ -172,14 +179,15 @@ function LoginForm() {
                 autoComplete="current-password"
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-rose-500"
+                disabled={Boolean(busy)}
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-100 disabled:bg-slate-50"
                 placeholder="••••••••"
               />
             </div>
             <button
               type="submit"
               disabled={Boolean(busy)}
-              className="w-full rounded-lg bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-50"
+              className="w-full rounded-lg bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-rose-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600 disabled:opacity-50"
             >
               {busy === "password" ? t("login.signingIn") : t("login.signInButton")}
             </button>

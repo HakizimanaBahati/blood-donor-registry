@@ -193,6 +193,9 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "authentication.authentication.SupabaseJWTAuthentication",
     ],
+    "DEFAULT_THROTTLE_CLASSES": [
+        "common.throttling.RegistryScopedRateThrottle",
+    ],
     "DEFAULT_PERMISSION_CLASSES": [
         "authentication.permissions.IsAuthenticatedUser",
     ],
@@ -204,8 +207,13 @@ REST_FRAMEWORK = {
     "DEFAULT_THROTTLE_RATES": {
         "registration": os.getenv("REGISTRATION_RATE_LIMIT", "10/hour"),
         "admin_action": os.getenv("ADMIN_ACTION_RATE_LIMIT", "120/minute"),
+        "ai_assistant": os.getenv("AI_ASSISTANT_RATE_LIMIT", "10/minute"),
     },
 }
+
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+GEMINI_PAID_SERVICE = env_bool("GEMINI_PAID_SERVICE", False)
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
 
 # ── CORS: only the configured frontend origin(s) ──────────────────────────────
 CORS_ALLOWED_ORIGINS = [

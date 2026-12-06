@@ -48,6 +48,7 @@ _ENV_KEYS = (
     "CSRF_TRUSTED_ORIGINS",
     "SUPABASE_URL",
     "SUPABASE_SERVICE_ROLE_KEY",
+    "SUPABASE_ADMIN_LOCAL_EMULATION",
     "ADMIN_NOTIFICATION_EMAILS",
     "FRONTEND_BASE_URL",
 )
@@ -169,6 +170,17 @@ class SecuritySettingsTests(SimpleTestCase):
         self.assertFalse(loaded["CORS_ALLOW_CREDENTIALS"])
         self.assertEqual(loaded["CORS_ALLOWED_ORIGINS"], [CORS_ORIGIN])
         self.assertNotIn("*", loaded["CORS_ALLOWED_ORIGINS"])
+
+    def test_scoped_rate_limits_are_enabled(self):
+        loaded = _production_settings()
+        rest_framework = loaded["REST_FRAMEWORK"]
+
+        self.assertIn(
+            "common.throttling.RegistryScopedRateThrottle",
+            rest_framework["DEFAULT_THROTTLE_CLASSES"],
+        )
+        self.assertEqual(rest_framework["DEFAULT_THROTTLE_RATES"]["registration"], "10/hour")
+        self.assertEqual(rest_framework["DEFAULT_THROTTLE_RATES"]["ai_assistant"], "10/minute")
 
     def test_comma_separated_https_cors_origins_are_parsed_and_stripped(self):
         loaded = _production_settings(

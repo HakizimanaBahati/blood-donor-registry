@@ -39,7 +39,7 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
 });
 
 export function isDevLoginEnabled(): boolean {
-  return process.env.NEXT_PUBLIC_ALLOW_DEV_LOGIN === "true";
+  return process.env.NODE_ENV !== "production" && process.env.NEXT_PUBLIC_ALLOW_DEV_LOGIN === "true";
 }
 
 export function setDevToken(token: string): void {

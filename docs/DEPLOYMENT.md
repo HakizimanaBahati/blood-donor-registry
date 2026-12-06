@@ -153,6 +153,27 @@ Set these variables in the Vercel **Production** environment:
 Never add `DJANGO_SECRET_KEY`, `DATABASE_URL`, `SUPABASE_JWT_SECRET`, or a Supabase
 service-role/secret key to Vercel or any `NEXT_PUBLIC_*` variable.
 
+## Gemini assistant
+
+The authenticated `/api/analytics/assistant/` endpoint is disabled by default. To enable
+it, first confirm the Google AI project uses paid Gemini API service, then set the
+following values in the Render backend environment and restart the service:
+
+| Variable | Requirement |
+|---|---|
+| `GEMINI_API_KEY` | Server-side key for the paid Gemini API; keep it only in Render's secret store |
+| `GEMINI_PAID_SERVICE` | Set to `true` only after confirming paid service is enabled |
+| `GEMINI_MODEL` | Optional; defaults to `gemini-3.5-flash-lite` |
+| `AI_ASSISTANT_RATE_LIMIT` | Optional; defaults to `10/minute` |
+
+Do not configure the key in Vercel, the frontend, or any `NEXT_PUBLIC_*` variable. The API
+sends the user's question and aggregate registry counts to Gemini. It excludes donor-level
+rows, suppresses aggregate groups below five, scopes hospital request metrics to the
+authenticated hospital, and does not persist chat messages. Known donor/hospital names,
+email addresses, and phone numbers are rejected before the provider call; users must also
+avoid entering other personal, account, or medical information. The assistant is not a
+clinical tool and must not be used for individual eligibility or transfusion decisions.
+
 ## Connect the deployed origins
 
 After Vercel has a production URL:

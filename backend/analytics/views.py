@@ -2,15 +2,49 @@ from datetime import timedelta
 
 from django.db.models import Count, Q
 from django.utils import timezone
+from rest_framework.exceptions import APIException
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from analytics.ai_assistant import (
+    GeminiUnavailable,
+    assistant_is_configured,
+    build_aggregate_context,
+    generate_reply,
+)
+from analytics.assistant_serializers import AssistantMessageSerializer
 from common.constants import BLOOD_TYPES
 from donors.models import Donor
 from donors.services import MIN_DAYS_BETWEEN_DONATIONS
 from hospitals.models import Hospital
 from requests_app.models import BloodRequest
 from requests_app.serializers import BloodRequestSerializer
+
+
+class AssistantUnavailable(APIException):
+    status_code = 503
+    default_detail = "The AI assistant is currently unavailable. Please try again later."
+    default_code = "assistant_unavailable"
+
+
+class AnalyticsAssistantView(APIView):
+    throttle_scope = "ai_assistant"
+
+    def get(self, request):
+        return Response({"available": assistant_is_configured()})
+
+    def post(self, request):
+        if not assistant_is_configured():
+            raise AssistantUnavailable()
+
+        serializer = AssistantMessageSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        context = build_aggregate_context(request.user)
+        try:
+            reply = generate_reply(serializer.validated_data["message"], context)
+        except GeminiUnavailable:
+            raise AssistantUnavailable() from None
+        return Response({"reply": reply})
 
 
 class DonorsPerBloodTypeView(APIView):

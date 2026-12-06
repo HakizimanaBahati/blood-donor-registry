@@ -1,6 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { resolveSupabaseConfiguration } from "@/lib/supabase-config";
+import { isDevLoginEnabled } from "@/lib/supabase";
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 describe("resolveSupabaseConfiguration", () => {
   it("fails clearly in production when required public settings are missing", () => {
@@ -35,5 +40,12 @@ describe("resolveSupabaseConfiguration", () => {
 
   it("keeps the caller's local development fallbacks available", () => {
     expect(resolveSupabaseConfiguration({}, false)).toBeNull();
+  });
+
+  it("never enables demo login in production even when its flag is true", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("NEXT_PUBLIC_ALLOW_DEV_LOGIN", "true");
+
+    expect(isDevLoginEnabled()).toBe(false);
   });
 });

@@ -84,13 +84,6 @@ const rw = {
     roleRequired: "Hitamo Umuyobozi cyangwa Ibitaro mbere yo kwinjira.",
     signInButton: "Injira ukoresheje Supabase",
     signingIn: "Turi kwinjira…",
-    forgotPassword: "Wibagiwe ijambobanga?",
-    backToSignIn: "Subira ku kwinjira",
-    resetEmailLabel: "Imeyli yo gusimbuza ijambobanga",
-    resetSent: "Niba hari konti ifite iyo meyli, hasohowe ubutumwa bwo gusimbuza ijambobanga.",
-    resetEmailError: "Ntibishoboka kohereza ubutumwa bwo gusimbuza ijambobanga ubu. Ongera ugerageze nyuma.",
-    sendingLink: "Turi kohereza ubutumwa…",
-    sendLink: "Ohereza ubutumwa bwo gusimbuza ijambobanga",
     demoAccounts: "Konti z'igerageza zidafite interineti",
     demoDescription:
       "Ibi ni iby'iterambere gusa. Aya mabuto yohereza kuri server ya Django yo kwinjira mu igerageza; mu bikorwa nyabyo hakoreshwa Supabase Auth.",
@@ -300,6 +293,27 @@ const rw = {
     eligibleDonors: "Abujuje ibisabwa",
     ineligibleDonors: "Abatujuje ibisabwa",
     requestsInScope: "Ibyifuzo mu rwego",
+  },
+  assistant: {
+    title: "Umufasha wa rejisitiri",
+    subtitle: "Imibare rusange",
+    open: "Fungura umufasha wa rejisitiri",
+    close: "Funga umufasha wa rejisitiri",
+    privacyNotice:
+      "Ikibazo cyawe n'imibare rusange byoherezwa kuri Gemini yishyuwe yashyizweho. Ntushyiremo amazina y'abateranku cyangwa ibitaro, amakuru yo kubavugisha, amakuru ya konti, cyangwa amakuru y'ubuzima. Iyi porogaramu ntibika ibiganiro.",
+    checking: "Turi kugenzura niba umufasha aboneka…",
+    unavailable: "Umufasha ntiyashyizweho. Vugana n'umuyobozi.",
+    statusFailed: "Ntibishoboka kugenzura niba umufasha aboneka.",
+    retry: "Ongera ugerageze",
+    welcome:
+      "Baza ku mpinduka rusange muri rejisitiri cyangwa uko wakoresha iyi porogaramu. Umufasha ntatanga imyanzuro y'ubuvuzi cyangwa ku kujuje ibisabwa kw'umuteranku.",
+    inputLabel: "Baza umufasha wa rejisitiri",
+    placeholder: "Baza ku mibare rusange ya rejisitiri…",
+    send: "Ohereza ubutumwa",
+    sending: "Turi gutegura igisubizo…",
+    sendFailed: "Umufasha ntiyashoboye gusubiza. Ongera ugerageze nyuma.",
+    privacyRejected:
+      "Siba amazina y'abateranku cyangwa ibitaro, imeyili na telefoni mbere yo kohereza.",
   },
   profile: {
     title: "Umwirondoro",

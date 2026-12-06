@@ -11,9 +11,8 @@ import { LanguageSelector } from "@/components/LanguageSelector";
 import { LoadingState } from "@/components/StateViews";
 import { postLoginPath } from "@/lib/navigation";
 import type { TranslationKey } from "@/lib/i18n";
-import { isDevLoginEnabled } from "@/lib/supabase";
+import { isDevLoginEnabled, supabase } from "@/lib/supabase";
 import type { DemoUser } from "@/services/auth";
-import type { Role } from "@/types";
 
 const DEMO_USERS: { key: DemoUser; label: TranslationKey; hint: TranslationKey }[] = [
   { key: "admin", label: "login.adminLabel", hint: "login.adminHint" },
@@ -25,14 +24,14 @@ function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const nextPath = searchParams.get("next");
-  const { profile, status, error, signInWithPassword, signInWithDemo, signOut } = useAuth();
+  const { profile, status, error, signInWithPassword, signInWithDemo } = useAuth();
   const { t } = useI18n();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [localError, setLocalError] = useState<TranslationKey | null>(null);
-  const [selectedRole, setSelectedRole] = useState<Role | null>(null);
+  const [resetFeedback, setResetFeedback] = useState<TranslationKey | null>(null);
 
   useEffect(() => {
     if (status === "recovery") {
@@ -52,30 +51,40 @@ function LoginForm() {
 
   async function handlePasswordSignIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selectedRole) {
-      setLocalError("login.roleRequired");
-      return;
-    }
     setBusy("password");
     setLocalError(null);
+    setResetFeedback(null);
     const result = await signInWithPassword(email, password);
-    if (result && result.role !== selectedRole) {
-      try {
-        await signOut();
-        setLocalError("login.roleMismatch");
-      } catch {
-        setLocalError("login.roleMismatchSignOutFailed");
-      }
-      setBusy(null);
-      return;
-    }
     setBusy(null);
     if (!result) setLocalError("login.signInFailed");
+  }
+
+  async function handlePasswordReset() {
+    const normalizedEmail = email.trim();
+    if (!normalizedEmail) {
+      setResetFeedback("login.resetEmailRequired");
+      return;
+    }
+
+    setBusy("reset");
+    setLocalError(null);
+    setResetFeedback(null);
+    try {
+      const { error: resetError } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
+        redirectTo: `${window.location.origin}/auth/callback`,
+      });
+      setResetFeedback(resetError ? "login.resetEmailFailed" : "login.resetEmailSent");
+    } catch {
+      setResetFeedback("login.resetEmailFailed");
+    } finally {
+      setBusy(null);
+    }
   }
 
   async function handleDemoSignIn(user: DemoUser) {
     setBusy(user);
     setLocalError(null);
+    setResetFeedback(null);
     const result = await signInWithDemo(user);
     setBusy(null);
     if (!result) setLocalError("login.demoSignInFailed");
@@ -114,44 +123,20 @@ function LoginForm() {
               {showError}
             </div>
           ) : null}
+          {resetFeedback ? (
+            <div
+              className={`mt-4 rounded-lg border p-3 text-sm ${
+                resetFeedback === "login.resetEmailSent"
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                  : "border-rose-200 bg-rose-50 text-rose-700"
+              }`}
+              role={resetFeedback === "login.resetEmailSent" ? "status" : "alert"}
+            >
+              {t(resetFeedback)}
+            </div>
+          ) : null}
 
           <form onSubmit={handlePasswordSignIn} className="mt-6 space-y-4">
-            <fieldset
-              className="space-y-2"
-              disabled={Boolean(busy)}
-              aria-describedby="login-role-hint"
-            >
-              <legend className="block text-sm font-medium text-slate-700">{t("login.roleSelectionLabel")}</legend>
-              <p id="login-role-hint" className="text-xs text-slate-500">
-                {t("login.roleSelectionHint")}
-              </p>
-              <div className="grid grid-cols-2 gap-3">
-                {([
-                  { value: "admin", label: "adminUsers.adminRole" },
-                  { value: "hospital", label: "adminUsers.hospitalRole" },
-                ] as const).map((role) => (
-                  <label
-                    key={role.value}
-                    className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2.5 text-sm ${
-                      selectedRole === role.value
-                        ? "border-rose-500 bg-rose-50 text-rose-800"
-                        : "border-slate-300 text-slate-700 hover:border-rose-300"
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="login-role"
-                      value={role.value}
-                      required
-                      checked={selectedRole === role.value}
-                      onChange={() => setSelectedRole(role.value)}
-                      className="accent-rose-600 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600"
-                    />
-                    {t(role.label)}
-                  </label>
-                ))}
-              </div>
-            </fieldset>
             <div>
               <label htmlFor="email" className="block text-sm font-medium text-slate-700">
                 {t("common.email")}
@@ -162,7 +147,10 @@ function LoginForm() {
                 required
                 autoComplete="email"
                 value={email}
-                onChange={(event) => setEmail(event.target.value)}
+                onChange={(event) => {
+                  setEmail(event.target.value);
+                  setResetFeedback(null);
+                }}
                 disabled={Boolean(busy)}
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-100 disabled:bg-slate-50"
                 placeholder={t("login.emailPlaceholder")}
@@ -183,6 +171,16 @@ function LoginForm() {
                 className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm shadow-sm focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-100 disabled:bg-slate-50"
                 placeholder="••••••••"
               />
+            </div>
+            <div className="text-right">
+              <button
+                type="button"
+                onClick={handlePasswordReset}
+                disabled={Boolean(busy)}
+                className="text-sm font-semibold text-rose-700 hover:text-rose-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-600 disabled:opacity-50"
+              >
+                {busy === "reset" ? t("login.sendingReset") : t("login.forgotPassword")}
+              </button>
             </div>
             <button
               type="submit"

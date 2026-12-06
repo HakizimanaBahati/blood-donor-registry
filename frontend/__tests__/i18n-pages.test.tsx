@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   replace: vi.fn(),
   signInWithPassword: vi.fn(),
   signOut: vi.fn(),
+  resetPasswordForEmail: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -25,6 +26,7 @@ vi.mock("@/components/AuthProvider", () => ({
 
 vi.mock("@/lib/supabase", () => ({
   isDevLoginEnabled: () => false,
+  supabase: { auth: { resetPasswordForEmail: mocks.resetPasswordForEmail } },
 }));
 
 import LoginPage from "@/app/login/page";
@@ -39,7 +41,7 @@ describe("translated login page", () => {
     window.localStorage.clear();
   });
 
-  it("renders English headings and fields without a forgot-password action", () => {
+  it("renders English login fields and password recovery without role selection", () => {
     render(
       <I18nProvider>
         <LoginPage />
@@ -48,12 +50,10 @@ describe("translated login page", () => {
 
     expect(screen.getByText("Sign in")).toBeInTheDocument();
     expect(screen.getByLabelText("Email")).toBeInTheDocument();
-    expect(screen.queryByText("Forgot password?")).not.toBeInTheDocument();
-    expect(screen.getByRole("radio", { name: "Administrator" })).not.toBeChecked();
-    expect(screen.getByRole("radio", { name: "Hospital" })).not.toBeChecked();
-    fireEvent.click(screen.getByRole("radio", { name: "Administrator" }));
-    expect(screen.getByRole("radio", { name: "Administrator" })).toBeChecked();
-    expect(screen.getByRole("radio", { name: "Hospital" })).not.toBeChecked();
+    expect(screen.getByRole("button", { name: "Forgot password?" })).toBeInTheDocument();
+    expect(screen.queryByText("Sign in as")).not.toBeInTheDocument();
+    expect(screen.queryByText("Choose the role assigned to your account.")).not.toBeInTheDocument();
+    expect(screen.queryByRole("radio")).not.toBeInTheDocument();
   });
 
   it("translates headings, form labels and runtime messages after a language switch", async () => {
@@ -68,9 +68,8 @@ describe("translated login page", () => {
     expect(screen.getByText("Connexion")).toBeInTheDocument();
     expect(screen.getByText("Portail de coordination sécurisé")).toBeInTheDocument();
     expect(screen.getByLabelText("E-mail")).toBeInTheDocument();
-    expect(screen.queryByText("Mot de passe oublié ?")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Mot de passe oublié ?" })).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("radio", { name: "Administrateur" }));
     fireEvent.change(screen.getByLabelText("E-mail"), { target: { value: "donor@example.com" } });
     fireEvent.change(screen.getByLabelText("Mot de passe"), { target: { value: "secret" } });
     fireEvent.click(screen.getByRole("button", { name: "Se connecter avec Supabase" }));
@@ -82,7 +81,7 @@ describe("translated login page", () => {
     );
   });
 
-  it("does not render a forgot-password action in Kinyarwanda", () => {
+  it("translates the password recovery action in Kinyarwanda", () => {
     window.localStorage.setItem("bdr_locale", "rw");
     render(
       <I18nProvider>
@@ -90,6 +89,6 @@ describe("translated login page", () => {
       </I18nProvider>,
     );
 
-    expect(screen.queryByText("Wibagiwe ijambobanga?")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Wibagiwe ijambobanga?" })).toBeInTheDocument();
   });
 });

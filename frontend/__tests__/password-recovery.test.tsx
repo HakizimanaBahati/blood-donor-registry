@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   exchangeCodeForSession: vi.fn(),
   getSession: vi.fn(),
   updateUser: vi.fn(),
+  resetPasswordForEmail: vi.fn(),
   onAuthStateChange: vi.fn(),
   unsubscribe: vi.fn(),
   authStateCallback: null as null | AuthStateCallback,
@@ -42,6 +43,7 @@ vi.mock("@/lib/supabase", () => ({
       exchangeCodeForSession: mocks.exchangeCodeForSession,
       getSession: mocks.getSession,
       updateUser: mocks.updateUser,
+      resetPasswordForEmail: mocks.resetPasswordForEmail,
       onAuthStateChange: mocks.onAuthStateChange,
     },
   },
@@ -137,10 +139,53 @@ describe("password recovery flow", () => {
       </AuthProvider>,
     );
 
-    expect(screen.queryByText("Forgot password?")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Forgot password?" })).toBeInTheDocument();
     await act(async () => resolveToken("admin-token"));
 
     await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/admin/dashboard"));
+  });
+
+  it("sends a password reset link to the auth callback for the entered email", async () => {
+    mocks.resetPasswordForEmail.mockResolvedValue({ data: {}, error: null });
+    render(
+      <AuthProvider>
+        <LoginPage />
+      </AuthProvider>,
+    );
+
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "donor@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Forgot password?" }));
+
+    await waitFor(() =>
+      expect(mocks.resetPasswordForEmail).toHaveBeenCalledWith("donor@example.com", {
+        redirectTo: `${window.location.origin}/auth/callback`,
+      }),
+    );
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "If an account exists for this email, we’ll send a password reset link shortly.",
+    );
+  });
+
+  it("requires an email and reports reset delivery failures", async () => {
+    render(
+      <AuthProvider>
+        <LoginPage />
+      </AuthProvider>,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Forgot password?" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Enter your email address to request a password reset.",
+    );
+    expect(mocks.resetPasswordForEmail).not.toHaveBeenCalled();
+
+    mocks.resetPasswordForEmail.mockResolvedValue({ data: null, error: { message: "provider error" } });
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "donor@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Forgot password?" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Unable to send a password reset email right now. Please try again later.",
+    );
   });
 
   it("handles callback with valid authorization code", async () => {

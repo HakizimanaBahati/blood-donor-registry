@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type FormEvent } from "react";
 
 import { useAuth } from "@/components/AuthProvider";
+import { BrandMark } from "@/components/BrandMark";
 import { useI18n } from "@/components/I18nProvider";
 import { LanguageSelector } from "@/components/LanguageSelector";
 import { LoadingState } from "@/components/StateViews";
@@ -109,7 +110,7 @@ function LoginForm() {
             <div className="relative z-10">
               <div className="flex items-center gap-3">
                 <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/15 ring-1 ring-white/20">
-                  <Droplets className="h-6 w-6" aria-hidden="true" />
+                  <BrandMark size={48} className="rounded-2xl" />
                 </span>
                 <div>
                   <p className="text-lg font-bold leading-tight">{t("common.appName")}</p>
@@ -150,7 +151,7 @@ function LoginForm() {
           <div className="mx-auto w-full max-w-md lg:mx-0 lg:ml-auto">
             <div className="mb-6 flex items-center justify-center gap-3 lg:hidden">
               <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-rose-600 text-white shadow-lg shadow-rose-950/30">
-                <Droplets className="h-6 w-6" aria-hidden="true" />
+                <BrandMark size={44} className="rounded-2xl" />
               </span>
               <div>
                 <p className="text-lg font-bold text-white">{t("common.appName")}</p>

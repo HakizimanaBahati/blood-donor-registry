@@ -12,6 +12,7 @@ import {
   adminUserAction,
   createAdminUser,
   listAdminUsers,
+  reconcileMissingUsers,
   resendUserNotification,
 } from "@/services/adminUsers";
 import { listHospitals } from "@/services/hospitals";
@@ -213,6 +214,7 @@ export function AdminUsersView() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [createBusy, setCreateBusy] = useState(false);
+  const [reconcileBusy, setReconcileBusy] = useState(false);
   const [createForm, setCreateForm] = useState({
     full_name: "",
     email: "",
@@ -332,6 +334,22 @@ export function AdminUsersView() {
     }
   }
 
+  async function handleReconcile(): Promise<void> {
+    setReconcileBusy(true);
+    setNotice(null);
+    setActionError(null);
+    try {
+      const result = await reconcileMissingUsers();
+      setNotice(t("adminUsers.reconciled", result));
+      setSearchInput("");
+      setFilters({ search: "", status: "pending", role: "", page: 1 });
+    } catch (reason) {
+      setActionError(messageOf(reason, t("adminUsers.actionFailed")));
+    } finally {
+      setReconcileBusy(false);
+    }
+  }
+
   function applyFilters(next: Partial<Filters>): void {
     setFilters((current) => {
       const status = next.status ?? current.status;
@@ -349,20 +367,32 @@ export function AdminUsersView() {
       title={t("adminUsers.title")}
       description={t("adminUsers.description")}
       actions={
-        <button
-          type="button"
-          onClick={() => {
-            setShowCreate((value) => !value);
-            setActionError(null);
-          }}
-          className="inline-flex items-center gap-2 rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700"
-        >
-          <UserPlus className="h-4 w-4" aria-hidden="true" />
-          {t("adminUsers.create")}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => void handleReconcile()}
+            disabled={reconcileBusy}
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+          >
+            <RefreshCw className={`h-4 w-4 ${reconcileBusy ? "animate-spin" : ""}`} aria-hidden="true" />
+            {reconcileBusy ? t("adminUsers.reconciling") : t("adminUsers.reconcile")}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setShowCreate((value) => !value);
+              setActionError(null);
+            }}
+            className="inline-flex items-center gap-2 rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700"
+          >
+            <UserPlus className="h-4 w-4" aria-hidden="true" />
+            {t("adminUsers.create")}
+          </button>
+        </div>
       }
     >
       <div className="space-y-4">
+        <p className="text-sm text-slate-500">{t("adminUsers.reconcileHint")}</p>
         {notice ? <SuccessBanner>{notice}</SuccessBanner> : null}
         {actionError ? (
           <div className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700" role="alert">

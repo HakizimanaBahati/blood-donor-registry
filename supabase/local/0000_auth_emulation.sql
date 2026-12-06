@@ -54,6 +54,18 @@ $fn$;
 REVOKE ALL ON FUNCTION public.bdr_local_create_auth_user(varchar, boolean) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.bdr_local_create_auth_user(varchar, boolean) TO authenticated, service_role;
 
+CREATE OR REPLACE FUNCTION public.bdr_local_list_auth_users()
+RETURNS TABLE (id uuid, email varchar, created_at timestamptz)
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = auth, pg_catalog
+AS $fn$
+    SELECT users.id, users.email, users.created_at
+    FROM auth.users AS users
+$fn$;
+
+REVOKE ALL ON FUNCTION public.bdr_local_list_auth_users() FROM PUBLIC, anon, authenticated, service_role;
+
 -- Local-only counterpart used when compensating a failed profile creation.
 CREATE OR REPLACE FUNCTION public.bdr_local_delete_auth_user(p_user_id uuid)
 RETURNS void

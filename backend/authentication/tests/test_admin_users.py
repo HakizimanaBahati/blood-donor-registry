@@ -96,6 +96,28 @@ class AdminUserManagementTests(APITestCase):
         profile.refresh_from_db()
         self.assertEqual(profile.status, "pending")
 
+    def test_admin_can_reconcile_unlinked_auth_user_as_pending(self):
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT public.bdr_local_create_auth_user(%s, false)",
+                ["unlinked@example.com"],
+            )
+            auth_user_id = cursor.fetchone()[0]
+
+        response = self.client.post(
+            reverse("admin-users-reconcile"),
+            {},
+            format="json",
+            **auth_headers(ADMIN_ID),
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["reconciled"], 1)
+        profile = Profile.objects.get(pk=auth_user_id)
+        self.assertEqual(profile.email, "unlinked@example.com")
+        self.assertEqual(profile.status, "pending")
+        self.assertIsNone(profile.role)
+
     def test_admin_cannot_change_own_role_or_status(self):
         response = self.client.post(
             reverse("admin-users-action", args=[ADMIN_ID, "suspend"]),

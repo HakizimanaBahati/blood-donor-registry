@@ -1,5 +1,11 @@
+import re
+import uuid
+
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import Q
-from rest_framework.exceptions import NotFound, ValidationError
+from django.core.validators import validate_email
+from django.db import connection
+from rest_framework.exceptions import APIException, NotFound, ValidationError
 from rest_framework.generics import GenericAPIView
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -13,6 +19,13 @@ from authentication.user_admin import (
     resend_notification,
     transition_account,
 )
+from common.db_roles import trusted_backend_role
+
+
+class UserReconciliationUnavailable(APIException):
+    status_code = 503
+    default_detail = "Unable to check for unlinked registrations right now. Please try again later."
+    default_code = "user_reconciliation_unavailable"
 
 
 def profile_data(profile: Profile) -> dict:
@@ -72,6 +85,64 @@ class PendingUserListView(AdminUserView):
 
     def get(self, request):
         return self.list_response(request)
+
+
+class UserReconciliationView(APIView):
+    permission_classes = [IsAdminUser]
+    throttle_scope = "admin_action"
+
+    def post(self, request):
+        try:
+            with trusted_backend_role():
+                auth_users = supabase_admin.list_users()
+        except (supabase_admin.SupabaseAdminUnavailable, supabase_admin.SupabaseAdminRejected):
+            raise UserReconciliationUnavailable() from None
+
+        reconciled = 0
+        skipped = 0
+        with trusted_backend_role():
+            with connection.cursor() as cursor:
+                for auth_user in auth_users:
+                    user_id = auth_user.get("id")
+                    email = auth_user.get("email")
+                    if not isinstance(user_id, str) or not isinstance(email, str):
+                        skipped += 1
+                        continue
+                    try:
+                        normalized_id = str(uuid.UUID(user_id))
+                        normalized_email = email.strip().lower()
+                        validate_email(normalized_email)
+                    except (ValueError, TypeError, DjangoValidationError):
+                        skipped += 1
+                        continue
+
+                    metadata = auth_user.get("user_metadata")
+                    metadata = metadata if isinstance(metadata, dict) else {}
+                    name = metadata.get("full_name")
+                    name = name.strip() if isinstance(name, str) else ""
+                    if len(name) < 2:
+                        name = normalized_email.partition("@")[0].strip() or "New user"
+                    name = name[:200]
+
+                    phone = metadata.get("phone")
+                    phone = phone.strip() if isinstance(phone, str) and phone.strip() else None
+                    if phone is not None and (
+                        len(phone) > 40
+                        or not re.fullmatch(r"^[+]?[0-9][0-9() .-]{6,35}$", phone)
+                    ):
+                        phone = None
+
+                    cursor.execute(
+                        "SELECT public.bdr_reconcile_auth_user(%s, %s, %s, %s)",
+                        [normalized_id, name, normalized_email, phone],
+                    )
+                    row = cursor.fetchone()
+                    if row and row[0]:
+                        reconciled += 1
+                    else:
+                        skipped += 1
+
+        return Response({"reconciled": reconciled, "skipped": skipped})
 
 
 class UserDetailView(AdminUserView):

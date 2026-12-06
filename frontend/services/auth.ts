@@ -1,5 +1,5 @@
 import { apiRequest } from "@/lib/api";
-import type { Profile, RegistrationPayload, RegistrationResponse } from "@/types";
+import type { Profile, ProfileUpdatePayload, RegistrationPayload, RegistrationResponse } from "@/types";
 
 export type DemoUser = "admin" | "hospital1" | "hospital2";
 
@@ -11,6 +11,10 @@ interface DevLoginResponse {
 
 export function fetchProfile(token?: string | null): Promise<Profile> {
   return apiRequest<Profile>("/api/auth/me/", token === undefined ? {} : { token });
+}
+
+export function updateProfile(payload: ProfileUpdatePayload): Promise<Profile> {
+  return apiRequest<Profile>("/api/auth/me/", { method: "PATCH", body: payload });
 }
 
 /** Public self-registration: the API always creates a pending, unprivileged account. */

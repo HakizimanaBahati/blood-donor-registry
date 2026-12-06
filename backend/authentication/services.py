@@ -1,6 +1,7 @@
 import logging
 import re
 from dataclasses import dataclass
+from datetime import datetime
 from uuid import UUID
 
 from django.core.exceptions import ValidationError
@@ -23,6 +24,7 @@ _ALLOWED_PROFILE_COLUMNS = (
     "status",
     "email",
     "phone",
+    "avatar_path",
     "hospital_id",
     "created_at",
     "updated_at",
@@ -77,6 +79,10 @@ class AppUser:
     role: str
     hospital_id: UUID | None
     status: str = "active"
+    email: str | None = None
+    phone: str | None = None
+    avatar_path: str | None = None
+    updated_at: datetime | None = None
     is_authenticated: bool = True
 
     @property
@@ -95,6 +101,10 @@ def app_user_from_profile(profile: Profile) -> AppUser:
         role=profile.role,
         hospital_id=profile.hospital_id,
         status=profile.status,
+        email=profile.email,
+        phone=profile.phone,
+        avatar_path=profile.avatar_path,
+        updated_at=profile.updated_at,
     )
 
 

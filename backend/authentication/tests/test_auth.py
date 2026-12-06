@@ -10,6 +10,7 @@ from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
 
+from authentication.models import Profile
 from common.test_helpers import (
     ADMIN_ID,
     ES256_TEST_KID,
@@ -29,6 +30,42 @@ class AuthenticationTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["role"], "hospital")
         self.assertIn("hospital_id", response.data)
+
+    def test_user_can_update_their_own_profile_details(self):
+        response = self.client.patch(
+            reverse("auth-me"),
+            {
+                "full_name": "Updated Hospital User",
+                "phone": "+15550102345",
+                "avatar_path": f"{HOSPITAL_ONE_ID}/avatar",
+            },
+            format="json",
+            **auth_headers(HOSPITAL_ONE_ID),
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["full_name"], "Updated Hospital User")
+        self.assertEqual(response.data["phone"], "+15550102345")
+        self.assertEqual(response.data["avatar_path"], f"{HOSPITAL_ONE_ID}/avatar")
+        self.assertIn("updated_at", response.data)
+        profile = Profile.objects.get(pk=HOSPITAL_ONE_ID)
+        self.assertEqual(profile.role, "hospital")
+        self.assertEqual(profile.status, "active")
+
+    def test_user_cannot_set_an_avatar_path_owned_by_another_account(self):
+        response = self.client.patch(
+            reverse("auth-me"),
+            {
+                "full_name": "Updated Hospital User",
+                "avatar_path": f"{ADMIN_ID}/avatar",
+            },
+            format="json",
+            **auth_headers(HOSPITAL_ONE_ID),
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        profile = Profile.objects.get(pk=HOSPITAL_ONE_ID)
+        self.assertNotEqual(profile.full_name, "Updated Hospital User")
 
     def test_missing_token_returns_401(self):
         self.assertEqual(

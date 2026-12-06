@@ -26,7 +26,10 @@ class ProfileSchemaContractTests(SimpleTestCase):
         self.assertFalse(status.null)
         self.assertEqual(status.default, "active")
 
-        for field_name in ("id", "full_name", "role", "email", "phone", "hospital", "created_at", "updated_at"):
+        for field_name in (
+            "id", "full_name", "role", "email", "phone", "avatar_path",
+            "hospital", "created_at", "updated_at",
+        ):
             self.assertIsNotNone(opts.get_field(field_name))
 
     def test_migration_sources_declare_status_and_active_helper(self):
@@ -38,3 +41,14 @@ class ProfileSchemaContractTests(SimpleTestCase):
             r"ADD COLUMN IF NOT EXISTS status varchar\(20\) NOT NULL DEFAULT 'active'",
         )
         self.assertIn("p.status = 'active'", active_roles)
+
+    def test_profile_management_migration_has_scoped_update_and_reconciliation(self):
+        profile_management = (MIGRATIONS / "0013_profile_management.sql").read_text(
+            encoding="utf-8"
+        )
+
+        self.assertIn("bdr_update_own_profile", profile_management)
+        self.assertIn("p_user_id IS DISTINCT FROM v_actor", profile_management)
+        self.assertIn("bdr_reconcile_auth_user", profile_management)
+        self.assertIn("VALUES (", profile_management)
+        self.assertIn("'pending'", profile_management)

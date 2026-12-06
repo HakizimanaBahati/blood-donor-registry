@@ -1,15 +1,19 @@
 "use client";
 
-import { Droplets, LogOut } from "lucide-react";
+import Image from "next/image";
+import { LogOut } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
 import { AssistantChat } from "@/components/AssistantChat";
+import { BrandMark } from "@/components/BrandMark";
 import { useAuth } from "@/components/AuthProvider";
 import { LanguageSelector } from "@/components/LanguageSelector";
 import { useI18n } from "@/components/I18nProvider";
 import { initials } from "@/lib/format";
+import { signedAvatarUrl } from "@/lib/profile-image";
 import type { TranslationKey } from "@/lib/i18n";
 import type { Role } from "@/types";
 
@@ -52,6 +56,7 @@ export function AppShell({
 }) {
   const { profile, signOut } = useAuth();
   const { t } = useI18n();
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const pathname = usePathname();
   const router = useRouter();
   const items = profile ? NAV[profile.role] : [];
@@ -62,14 +67,32 @@ export function AppShell({
         ? t("common.hospital")
         : "—";
 
+  useEffect(() => {
+    let active = true;
+    if (!profile?.avatar_path) {
+      setAvatarUrl(null);
+      return () => {
+        active = false;
+      };
+    }
+    signedAvatarUrl(profile.avatar_path, profile.updated_at)
+      .then((url) => {
+        if (active) setAvatarUrl(url);
+      })
+      .catch(() => {
+        if (active) setAvatarUrl(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [profile?.avatar_path, profile?.updated_at]);
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <Link href={profile?.role === "admin" ? "/admin/dashboard" : "/hospital/dashboard"} className="flex items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-600 text-white">
-              <Droplets className="h-5 w-5" aria-hidden="true" />
-            </span>
+            <BrandMark size={40} className="rounded-xl" />
             <span>
               <span className="block text-sm font-bold leading-tight">{t("common.appName")}</span>
               <span className="block text-xs text-slate-500">{t("common.tagline")}</span>
@@ -81,9 +104,20 @@ export function AppShell({
               <p className="text-sm font-semibold">{profile?.full_name ?? t("common.signedIn")}</p>
               <p className="text-xs text-slate-500">{roleLabel}</p>
             </div>
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-900 text-xs font-bold text-white">
-              {initials(profile?.full_name ?? t("common.user"))}
-            </span>
+            {avatarUrl ? (
+              <Image
+                src={avatarUrl}
+                alt={`${profile?.full_name ?? t("common.user")} profile`}
+                width={36}
+                height={36}
+                unoptimized
+                className="h-9 w-9 rounded-full object-cover"
+              />
+            ) : (
+              <span className="flex h-9 w-9 items-center justify-center rounded-full bg-slate-900 text-xs font-bold text-white">
+                {initials(profile?.full_name ?? t("common.user"))}
+              </span>
+            )}
             <button
               type="button"
               onClick={async () => {

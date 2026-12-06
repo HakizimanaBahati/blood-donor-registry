@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   listPendingUsers: vi.fn(),
   createAdminUser: vi.fn(),
   adminUserAction: vi.fn(),
+  reconcileMissingUsers: vi.fn(),
   resendUserNotification: vi.fn(),
   listHospitals: vi.fn(),
 }));
@@ -15,6 +16,7 @@ vi.mock("@/services/adminUsers", () => ({
   listPendingUsers: mocks.listPendingUsers,
   createAdminUser: mocks.createAdminUser,
   adminUserAction: mocks.adminUserAction,
+  reconcileMissingUsers: mocks.reconcileMissingUsers,
   resendUserNotification: mocks.resendUserNotification,
 }));
 
@@ -23,7 +25,12 @@ vi.mock("@/services/hospitals", () => ({
 }));
 
 vi.mock("@/components/AppShell", () => ({
-  AppShell: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
+  AppShell: ({ children, actions }: { children: React.ReactNode; actions?: React.ReactNode }) => (
+    <div>
+      {actions}
+      {children}
+    </div>
+  ),
 }));
 
 import { AdminUsersView } from "@/components/AdminUsersView";
@@ -66,6 +73,7 @@ describe("admin user management", () => {
     mocks.listAdminUsers.mockResolvedValue(PAGE);
     mocks.listHospitals.mockResolvedValue({ count: 0, next: null, previous: null, results: [] });
     mocks.adminUserAction.mockResolvedValue({ ...PENDING_USER, status: "approved" });
+    mocks.reconcileMissingUsers.mockResolvedValue({ reconciled: 2, skipped: 5 });
     mocks.resendUserNotification.mockResolvedValue({ message: "ok", status: "pending" });
   });
 
@@ -132,5 +140,20 @@ describe("admin user management", () => {
       expect(mocks.resendUserNotification).toHaveBeenCalledWith("user-1"),
     );
     expect(await screen.findByText("Notification queued.")).toBeInTheDocument();
+  });
+
+  it("reconciles missing Auth accounts and then displays pending registrations", async () => {
+    renderView();
+
+    fireEvent.click(await screen.findByRole("button", { name: "Find missing registrations" }));
+
+    await waitFor(() => expect(mocks.reconcileMissingUsers).toHaveBeenCalledOnce());
+    expect(await screen.findByText("Registration check complete: 2 added; 5 already linked or skipped."))
+      .toBeInTheDocument();
+    await waitFor(() =>
+      expect(mocks.listAdminUsers).toHaveBeenLastCalledWith(
+        expect.objectContaining({ status: "pending", role: "" }),
+      ),
+    );
   });
 });

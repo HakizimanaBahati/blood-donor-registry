@@ -39,6 +39,13 @@ export function listPendingUsers(filters: AdminUserFilters = {}): Promise<Pagina
   });
 }
 
+export function reconcileMissingUsers(): Promise<{ reconciled: number; skipped: number }> {
+  return apiRequest<{ reconciled: number; skipped: number }>("/api/admin/users/reconcile/", {
+    method: "POST",
+    body: {},
+  });
+}
+
 export function createAdminUser(payload: AdminAccountCreatePayload): Promise<AdminUser> {
   return apiRequest<AdminUser>("/api/admin/users/create/", {
     method: "POST",

@@ -7,9 +7,19 @@ export type AccountStatus = "pending" | "approved" | "active" | "rejected" | "su
 export interface Profile {
   id: string;
   full_name: string;
+  email?: string | null;
+  phone?: string | null;
+  avatar_path?: string | null;
+  updated_at?: string | null;
   role: Role;
   hospital_id: string | null;
   status?: AccountStatus;
+}
+
+export interface ProfileUpdatePayload {
+  full_name: string;
+  phone: string | null;
+  avatar_path: string | null;
 }
 
 export interface AdminUser {

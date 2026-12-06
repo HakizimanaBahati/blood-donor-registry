@@ -15,6 +15,8 @@
 | `migrations/0010_revoke_rls_auto_enable.sql` | Removes the Supabase dashboard helper from client roles |
 | `migrations/0011_registration_workflow.sql` | Account statuses, audit events, notification outbox and trusted workflow functions |
 | `migrations/0012_active_rls_roles.sql` | Active-status enforcement for admin/hospital RLS helpers |
+| `migrations/0013_profile_management.sql` | Self-service profile updates and recovery of Auth users missing registry profiles |
+| `storage_avatars.sql` | Private avatar bucket and per-user Storage policies |
 | `seed.sql` | Fictional test fixtures for an isolated local or disposable test database only |
 | `tests/verify_database.sql` | Executable acceptance assertions |
 | `local/` | Plain-Postgres auth emulation and test users — **never use on a real Supabase project** |
@@ -30,8 +32,9 @@ Break-It donor never ages out of the exercise.
    the service-role key in the browser.
 2. Open **SQL Editor → New query** and run the migrations in the reviewed order. The current
    production order is documented in [`../docs/SUPABASE_SETUP.md`](../docs/SUPABASE_SETUP.md);
-   `0012` must be applied after `0011`. Early migrations are idempotent; do not blindly rerun
-   `0011` on an existing database because it can reset `NOT VALID` constraint validation.
+   `0012` must follow `0011`, and `0013` must follow `0012`. Run `storage_avatars.sql` after
+   the migrations. Early migrations are idempotent; do not blindly rerun `0011` on an existing
+   database because it can reset `NOT VALID` constraint validation.
 3. Do **not** run `seed.sql` in a production project. It inserts fictional donors, hospitals,
    and requests labelled `[TEST]`; use it only in an isolated local or disposable test database.
    If it was already applied, review [`cleanup_seed_fixtures.sql`](cleanup_seed_fixtures.sql);
@@ -55,6 +58,11 @@ promote themselves. `profiles.role` is also protected by a CHECK constraint and 
 column-level UPDATE grant, so even direct PostgREST updates cannot change it. With `0012`
 applied, RLS additionally requires `profiles.status = 'active'`: a suspended or rejected
 profile with a stale admin/hospital role gets no protected-table access.
+
+After applying `0013`, administrators can use **Find missing registrations** in user management
+to reconcile Supabase Auth users that lack a `profiles` row. Reconciliation only creates
+pending, role-less profiles; an administrator must still review and assign each account.
+Profile images use the private bucket and are accessible only to their owner through signed URLs.
 
 ## RLS summary
 

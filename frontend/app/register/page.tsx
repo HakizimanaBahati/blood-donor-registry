@@ -1,11 +1,12 @@
 "use client";
 
-import { Check, Droplets, X } from "lucide-react";
+import { Check, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
 import { LanguageSelector } from "@/components/LanguageSelector";
+import { BrandMark } from "@/components/BrandMark";
 import { useI18n } from "@/components/I18nProvider";
 import { ApiError } from "@/lib/api";
 import { registerUser } from "@/services/auth";
@@ -86,7 +87,7 @@ export default function RegisterPage() {
       <div className="w-full max-w-lg">
         <div className="mb-6 flex items-center justify-center gap-3">
           <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-rose-600 text-white shadow-lg shadow-rose-200">
-            <Droplets className="h-6 w-6" aria-hidden="true" />
+            <BrandMark size={44} className="rounded-2xl" />
           </span>
           <div>
             <h1 className="text-xl font-bold">{t("common.appName")}</h1>

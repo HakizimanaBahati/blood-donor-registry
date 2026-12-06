@@ -49,6 +49,8 @@ In **SQL Editor → New query**, paste and run each file below in this exact ord
 8. `supabase/migrations/0010_revoke_rls_auto_enable.sql`
 9. `supabase/migrations/0011_registration_workflow.sql`
 10. `supabase/migrations/0012_active_rls_roles.sql`
+11. `supabase/migrations/0013_profile_management.sql`
+12. `supabase/storage_avatars.sql`
 
 Do **not** run `supabase/seed.sql` in a production project. It creates fictional hospitals,
 donors, and requests labelled `[TEST]`; use it only in an isolated local or disposable test database.
@@ -75,6 +77,15 @@ granted only to `bdr_api` and check `session_user`; browser roles have no outbox
 requires `profiles.status = 'active'`, and adds `bdr_is_active()` as the canonical status check.
 It does not change grants, RLS policies, JWT verification, hospital ownership checks or the
 self-profile read needed for account-status errors.
+
+`0013_profile_management.sql` must be applied after `0012`. It adds the API-only, self-scoped
+profile update function and guarded Auth-user reconciliation. The administrator interface can
+then find Supabase Auth users that have no registry profile and add them as pending, role-less
+accounts; reconciliation does not grant those accounts access.
+
+Run `storage_avatars.sql` after the migrations to create the private `avatars` bucket and
+owner-only policies. Profile photos are served with short-lived signed URLs and are not
+publicly readable.
 
 Before applying `0011` and `0012` to an existing project, run the read-only pre-migration
 diagnostic and after applying them run the grant/RLS verification queries in
@@ -222,6 +233,13 @@ Then restart the backend and I can run the full verification suite against Supab
 - Remove or set `NEXT_PUBLIC_ALLOW_DEV_LOGIN=false` in `frontend/.env.local`.
 - Set Render's `SUPABASE_SERVICE_ROLE_KEY`, `ADMIN_NOTIFICATION_EMAILS`, `FRONTEND_BASE_URL`,
   SMTP settings and outbox retry variables. Keep the service-role key server-side only.
+- To enable Gemini's free tier, set `GEMINI_API_KEY` from Google AI Studio and
+  `GEMINI_FREE_TIER_ENABLED=true` in the **backend** Render service. Keep
+  `GEMINI_PAID_SERVICE=false` (or unset) and use `GEMINI_MODEL=gemini-3.5-flash-lite`.
+  Never put the key in a `NEXT_PUBLIC_*` variable or share it in chat. Free-tier availability
+  and quotas are controlled by Google. After deployment, sign in and verify
+  `GET /api/analytics/assistant/` reports `available: true` and `service_tier: "free"`, then
+  send a non-sensitive test question.
 - Use real Supabase Auth sign-in in the browser; Django verifies each access token through JWKS.
 
 ---

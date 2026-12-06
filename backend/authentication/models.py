@@ -15,6 +15,7 @@ class Profile(models.Model):
     status = models.CharField(max_length=20, default="active")
     email = models.EmailField(max_length=320, null=True, blank=True)
     phone = models.CharField(max_length=40, null=True, blank=True)
+    avatar_path = models.CharField(max_length=100, null=True, blank=True)
     hospital = models.ForeignKey(
         "hospitals.Hospital",
         db_column="hospital_id",

@@ -7,7 +7,7 @@ never logged.
 import json
 import logging
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 from urllib.request import Request, urlopen
 
 from django.conf import settings
@@ -109,9 +109,9 @@ def _safe_error_category(status: int, error_code: str) -> str:
     return "unknown"
 
 
-def _request(method: str, path: str, payload: dict, *, allowed_statuses=()) -> dict:
+def _request(method: str, path: str, payload: dict | None = None, *, allowed_statuses=()) -> dict:
     url = f"{settings.SUPABASE_URL.rstrip('/')}{path}"
-    body = json.dumps(payload).encode("utf-8")
+    body = json.dumps(payload).encode("utf-8") if payload is not None else None
     key = settings.SUPABASE_SERVICE_ROLE_KEY
     request = Request(
         url,
@@ -194,6 +194,42 @@ def create_user(*, email: str, password: str, full_name: str, phone: str) -> str
     if not user_id:
         raise SupabaseAdminRejected("The account provider did not return a user id.")
     return str(user_id)
+
+
+def list_users(*, per_page: int = 100) -> list[dict]:
+    """List Auth users for administrator-triggered missing-profile recovery."""
+    if not _configured():
+        if not settings.DEBUG or not settings.SUPABASE_ADMIN_LOCAL_EMULATION:
+            raise SupabaseAdminUnavailable("Supabase Admin credentials are not configured.")
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT id, email, created_at "
+                "FROM public.bdr_local_list_auth_users() ORDER BY created_at"
+            )
+            return [
+                {
+                    "id": str(user_id),
+                    "email": email,
+                    "created_at": created_at.isoformat() if created_at else None,
+                    "user_metadata": {},
+                }
+                for user_id, email, created_at in cursor.fetchall()
+            ]
+
+    users: list[dict] = []
+    for page in range(1, 101):
+        query = urlencode({"page": page, "per_page": per_page})
+        response = _request("GET", f"/auth/v1/admin/users?{query}")
+        page_users = response.get("users") if isinstance(response, dict) else None
+        if not isinstance(page_users, list):
+            logger.warning("Supabase Admin user listing returned an invalid response")
+            raise SupabaseAdminRejected("The account provider returned an invalid response.")
+        users.extend(user for user in page_users if isinstance(user, dict))
+        if len(page_users) < per_page:
+            return users
+
+    logger.warning("Supabase Admin user listing exceeded the reconciliation page limit")
+    raise SupabaseAdminUnavailable("The account directory is too large to reconcile in one request.")
 
 
 def invite_user_by_email(*, email: str, full_name: str, phone: str, redirect_to: str | None = None) -> str:

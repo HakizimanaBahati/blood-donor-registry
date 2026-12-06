@@ -34,6 +34,8 @@ Break-It donor never ages out of the exercise.
    `0011` on an existing database because it can reset `NOT VALID` constraint validation.
 3. Do **not** run `seed.sql` in a production project. It inserts fictional donors, hospitals,
    and requests labelled `[TEST]`; use it only in an isolated local or disposable test database.
+   If it was already applied, review [`cleanup_seed_fixtures.sql`](cleanup_seed_fixtures.sql);
+   that script targets only unchanged fixture IDs and defaults to `ROLLBACK`.
 4. Create the login users in **Authentication → Users → Add user** (email + password).
    Copy each generated user UUID from the dashboard.
 5. Assign application roles with the SECURITY DEFINER function (run as the SQL Editor's

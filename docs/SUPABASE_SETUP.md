@@ -52,6 +52,8 @@ In **SQL Editor → New query**, paste and run each file below in this exact ord
 
 Do **not** run `supabase/seed.sql` in a production project. It creates fictional hospitals,
 donors, and requests labelled `[TEST]`; use it only in an isolated local or disposable test database.
+If it was already applied, review [`supabase/cleanup_seed_fixtures.sql`](../supabase/cleanup_seed_fixtures.sql).
+The cleanup script targets only unchanged fixture IDs and defaults to `ROLLBACK`.
 
 > The live project also contains corrective migrations `0007_fix_donors_phone_regex` and
 > `0008_fix_donors_phone_regex_literal_plus`, which fixed the donor phone CHECK expression after

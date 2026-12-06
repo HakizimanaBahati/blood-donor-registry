@@ -1,8 +1,8 @@
 # Connect the registry to Supabase (SQL Editor path)
 
-This guide applies the schema and seed data **without sharing database credentials**. It assumes the
-recommended architecture: Supabase hosts PostgreSQL and Auth, while the Django API and Next.js
-dashboard stay exactly as they are.
+This guide applies the production schema **without adding fictional sample data or sharing database
+credentials**. It assumes the recommended architecture: Supabase hosts PostgreSQL and Auth, while
+the Django API and Next.js dashboard stay exactly as they are.
 
 If you instead want a full Supabase-native rewrite (PostgREST/RLS/Edge Functions replacing Django),
 tell me before running this — that is a different setup.
@@ -35,7 +35,7 @@ In the Supabase dashboard:
 
 ---
 
-## 2. Apply the schema and fictional seed data
+## 2. Apply the production schema
 
 In **SQL Editor → New query**, paste and run each file below in this exact order:
 
@@ -49,7 +49,9 @@ In **SQL Editor → New query**, paste and run each file below in this exact ord
 8. `supabase/migrations/0010_revoke_rls_auto_enable.sql`
 9. `supabase/migrations/0011_registration_workflow.sql`
 10. `supabase/migrations/0012_active_rls_roles.sql`
-11. `supabase/seed.sql`
+
+Do **not** run `supabase/seed.sql` in a production project. It creates fictional hospitals,
+donors, and requests labelled `[TEST]`; use it only in an isolated local or disposable test database.
 
 > The live project also contains corrective migrations `0007_fix_donors_phone_regex` and
 > `0008_fix_donors_phone_regex_literal_plus`, which fixed the donor phone CHECK expression after
@@ -112,20 +114,21 @@ SELECT public.assign_role(
     'PASTE_HOSPITAL1_AUTH_UUID'::uuid,
     'hospital',
     'Hospital One User',
-    '11111111-1111-4111-8111-111111111111'
+    'PASTE_REAL_HOSPITAL_UUID'
 );
 
 SELECT public.assign_role(
     'PASTE_HOSPITAL2_AUTH_UUID'::uuid,
     'hospital',
     'Hospital Two User',
-    '22222222-2222-4222-8222-222222222222'
+    'PASTE_ANOTHER_REAL_HOSPITAL_UUID'
 );
 ```
 
-The two hospital UUIDs are the fictional hospitals inserted by `seed.sql`. The function checks that
-each user really exists in `auth.users` and rejects invalid role/hospital combinations. Execution is
-revoked from `anon` and `authenticated`, so users cannot promote themselves. New profiles default to
+Create real hospital records through the admin interface before assigning hospital accounts, then
+replace the hospital UUID placeholders with those records' IDs. The function checks that each user
+really exists in `auth.users` and rejects invalid role/hospital combinations. Execution is revoked
+from `anon` and `authenticated`, so users cannot promote themselves. New profiles default to
 `status = 'active'`; after `0012`, a profile that is pending, approved, rejected or suspended fails
 the RLS role helpers even if it still has an admin or hospital role.
 
@@ -133,9 +136,9 @@ the RLS role helpers even if it still has an admin or hospital role.
 
 ## 4. Verify in the SQL Editor
 
-### Row counts
+### Current row counts
 
-Expected: `3` hospitals, `12` donors, `6` requests, `3` profiles.
+These counts vary with the real data in the project; do not expect sample fixture counts.
 
 ```sql
 SELECT 'hospitals' AS table_name, count(*) FROM public.hospitals

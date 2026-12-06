@@ -76,7 +76,6 @@ describe("login error distinction", () => {
   }
 
   async function submitPasswordForm() {
-    fireEvent.click(screen.getByRole("radio", { name: "Administrator" }));
     fireEvent.change(screen.getByLabelText("Email"), {
       target: { value: "donor@example.com" },
     });
@@ -84,7 +83,7 @@ describe("login error distinction", () => {
       target: { value: "correct horse battery staple" },
     });
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Sign in with Supabase" }));
+      fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
     });
   }
 
@@ -134,7 +133,7 @@ describe("login error distinction", () => {
     expect(renderedLogs()).not.toContain("correct horse battery staple");
   });
 
-  it("rejects a hospital account when Admin was selected", async () => {
+  it("routes hospital accounts using the role returned by the API", async () => {
     mocks.signInWithPassword.mockResolvedValue({
       data: { session: { access_token: ACCESS_TOKEN } },
       error: null,
@@ -154,15 +153,12 @@ describe("login error distinction", () => {
 
     await submitPasswordForm();
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "This account is not assigned the selected role. Choose the correct role and try again.",
-    );
-    expect(mocks.signOut).toHaveBeenCalled();
-    expect(mocks.replace).not.toHaveBeenCalledWith("/hospital/dashboard");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/hospital/dashboard"));
     expect(renderedLogs()).not.toContain(ACCESS_TOKEN);
   });
 
-  it("redirects to the selected role when the account role matches", async () => {
+  it("routes admin accounts using the role returned by the API", async () => {
     mocks.signInWithPassword.mockResolvedValue({
       data: { session: { access_token: ACCESS_TOKEN } },
       error: null,
@@ -184,5 +180,22 @@ describe("login error distinction", () => {
 
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     await waitFor(() => expect(mocks.replace).toHaveBeenCalledWith("/admin/dashboard"));
+  });
+
+  it("lets users show and hide their password", () => {
+    render(
+      <AuthProvider>
+        <LoginPage />
+      </AuthProvider>,
+    );
+
+    const password = screen.getByLabelText("Password");
+    expect(password).toHaveAttribute("type", "password");
+
+    fireEvent.click(screen.getByRole("button", { name: "Show password" }));
+    expect(password).toHaveAttribute("type", "text");
+
+    fireEvent.click(screen.getByRole("button", { name: "Hide password" }));
+    expect(password).toHaveAttribute("type", "password");
   });
 });

@@ -73,11 +73,17 @@ const rw = {
   },
   login: {
     portalSubtitle: "Inzira y'ubufatanye itekanye",
+    heroTitle: "Huza ibikorwa byo gutanga amaraso mu buryo bwizewe.",
+    heroDescription:
+      "Rejisitiri imwe itekanye ifasha ibitaro guhuza amaraso ahari, ibyifuzo n'amakuru y'abateranku.",
+    secureAccess: "Uburenganzira burinzwe hakurikijwe uruhare",
     emailPlaceholder: "izina@example.com",
     title: "Injira",
     description: "Koresha konti yawe ya Supabase. Uruhare n'uburenganzira bigenzurwa na API.",
     checkingSession: "Turi kugenzura sesiyo yawe…",
-    signInButton: "Injira ukoresheje Supabase",
+    signInButton: "Injira",
+    showPassword: "Erekana ijambobanga",
+    hidePassword: "Hisha ijambobanga",
     signingIn: "Turi kwinjira…",
     forgotPassword: "Wibagiwe ijambobanga?",
     sendingReset: "Turi kohereza umurongo wo gusimbuza ijambobanga…",

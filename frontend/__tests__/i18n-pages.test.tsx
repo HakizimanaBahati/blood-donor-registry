@@ -48,7 +48,8 @@ describe("translated login page", () => {
       </I18nProvider>,
     );
 
-    expect(screen.getByText("Sign in")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sign in" })).toBeInTheDocument();
     expect(screen.getByLabelText("Email")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Forgot password?" })).toBeInTheDocument();
     expect(screen.queryByText("Sign in as")).not.toBeInTheDocument();
@@ -65,14 +66,15 @@ describe("translated login page", () => {
 
     fireEvent.change(screen.getByLabelText("Select language"), { target: { value: "fr" } });
 
-    expect(screen.getByText("Connexion")).toBeInTheDocument();
-    expect(screen.getByText("Portail de coordination sécurisé")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Connexion" })).toBeInTheDocument();
+    expect(screen.getAllByText("Portail de coordination sécurisé")).toHaveLength(2);
     expect(screen.getByLabelText("E-mail")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Mot de passe oublié ?" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Se connecter" })).toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText("E-mail"), { target: { value: "donor@example.com" } });
     fireEvent.change(screen.getByLabelText("Mot de passe"), { target: { value: "secret" } });
-    fireEvent.click(screen.getByRole("button", { name: "Se connecter avec Supabase" }));
+    fireEvent.click(screen.getByRole("button", { name: "Se connecter" }));
 
     await waitFor(() =>
       expect(screen.getByRole("alert")).toHaveTextContent(

@@ -15,7 +15,7 @@
 | `migrations/0010_revoke_rls_auto_enable.sql` | Removes the Supabase dashboard helper from client roles |
 | `migrations/0011_registration_workflow.sql` | Account statuses, audit events, notification outbox and trusted workflow functions |
 | `migrations/0012_active_rls_roles.sql` | Active-status enforcement for admin/hospital RLS helpers |
-| `seed.sql` | 12 fictional donors (all 8 blood types), 3 hospitals, 6 requests |
+| `seed.sql` | Fictional test fixtures for an isolated local or disposable test database only |
 | `tests/verify_database.sql` | Executable acceptance assertions |
 | `local/` | Plain-Postgres auth emulation and test users — **never use on a real Supabase project** |
 
@@ -23,7 +23,7 @@ All sample records are labelled `[TEST]` and use `@example.invalid` emails and f
 `+1-555-...` numbers. Donation dates are relative to `CURRENT_DATE`, so the 10-day
 Break-It donor never ages out of the exercise.
 
-## Apply to a real Supabase project
+## Apply migrations to a real Supabase project
 
 1. Create a Supabase project. Note the **Project URL**, **anon key**, and either the
    legacy **JWT secret** or the project's asymmetric signing configuration. Never use
@@ -32,7 +32,8 @@ Break-It donor never ages out of the exercise.
    production order is documented in [`../docs/SUPABASE_SETUP.md`](../docs/SUPABASE_SETUP.md);
    `0012` must be applied after `0011`. Early migrations are idempotent; do not blindly rerun
    `0011` on an existing database because it can reset `NOT VALID` constraint validation.
-3. Run `seed.sql` in the SQL Editor.
+3. Do **not** run `seed.sql` in a production project. It inserts fictional donors, hospitals,
+   and requests labelled `[TEST]`; use it only in an isolated local or disposable test database.
 4. Create the login users in **Authentication → Users → Add user** (email + password).
    Copy each generated user UUID from the dashboard.
 5. Assign application roles with the SECURITY DEFINER function (run as the SQL Editor's

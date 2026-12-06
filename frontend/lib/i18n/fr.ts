@@ -73,11 +73,17 @@ const fr = {
   },
   login: {
     portalSubtitle: "Portail de coordination sécurisé",
+    heroTitle: "Coordonnez les dons de sang en toute confiance.",
+    heroDescription:
+      "Un registre sécurisé pour aider les hôpitaux à coordonner les stocks, les demandes et les informations sur les donneurs.",
+    secureAccess: "Accès protégé selon le rôle",
     emailPlaceholder: "nom@example.com",
     title: "Connexion",
     description: "Utilisez votre compte Supabase. Les rôles et les permissions sont déterminés par l'API.",
     checkingSession: "Vérification de votre session…",
-    signInButton: "Se connecter avec Supabase",
+    signInButton: "Se connecter",
+    showPassword: "Afficher le mot de passe",
+    hidePassword: "Masquer le mot de passe",
     signingIn: "Connexion en cours…",
     forgotPassword: "Mot de passe oublié ?",
     sendingReset: "Envoi du lien…",

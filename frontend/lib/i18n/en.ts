@@ -73,11 +73,17 @@ const en = {
   },
   login: {
     portalSubtitle: "Secure coordination portal",
+    heroTitle: "Coordinate blood donation with confidence.",
+    heroDescription:
+      "One secure registry for hospitals to coordinate blood availability, requests, and donor information.",
+    secureAccess: "Protected, role-based access",
     emailPlaceholder: "you@example.com",
     title: "Sign in",
     description: "Use your Supabase account. Roles and permissions are resolved by the API.",
     checkingSession: "Checking your session…",
-    signInButton: "Sign in with Supabase",
+    signInButton: "Sign in",
+    showPassword: "Show password",
+    hidePassword: "Hide password",
     signingIn: "Signing in…",
     forgotPassword: "Forgot password?",
     sendingReset: "Sending reset link…",

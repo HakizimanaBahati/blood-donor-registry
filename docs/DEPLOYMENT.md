@@ -155,23 +155,32 @@ service-role/secret key to Vercel or any `NEXT_PUBLIC_*` variable.
 
 ## Gemini assistant
 
-The authenticated `/api/analytics/assistant/` endpoint is disabled by default. To enable
-it, first confirm the Google AI project uses paid Gemini API service, then set the
-following values in the Render backend environment and restart the service:
+The authenticated `/api/analytics/assistant/` endpoint is disabled by default. To use the
+free tier, configure a Gemini API key from the free-tier project and set the following
+values in the Render backend environment, then restart the service:
 
 | Variable | Requirement |
 |---|---|
-| `GEMINI_API_KEY` | Server-side key for the paid Gemini API; keep it only in Render's secret store |
-| `GEMINI_PAID_SERVICE` | Set to `true` only after confirming paid service is enabled |
+| `GEMINI_API_KEY` | Server-side key; keep it only in Render's secret store |
+| `GEMINI_FREE_TIER_ENABLED` | Set to `true` only with informed consent to free-tier data handling and when the app is not offered to users in the EEA, Switzerland, or UK |
 | `GEMINI_MODEL` | Optional; defaults to `gemini-3.5-flash-lite` |
 | `AI_ASSISTANT_RATE_LIMIT` | Optional; defaults to `10/minute` |
 
+For unrestricted international access, use a paid-tier project instead and set
+`GEMINI_PAID_SERVICE=true`; leave `GEMINI_FREE_TIER_ENABLED` unset or false. Do not enable
+both tier flags.
+
 Do not configure the key in Vercel, the frontend, or any `NEXT_PUBLIC_*` variable. The API
-sends the user's question and aggregate registry counts to Gemini. It excludes donor-level
-rows, suppresses aggregate groups below five, scopes hospital request metrics to the
-authenticated hospital, and does not persist chat messages. Known donor/hospital names,
-email addresses, and phone numbers are rejected before the provider call; users must also
-avoid entering other personal, account, or medical information. The assistant is not a
+sends the user's question and aggregate registry counts to Gemini. On the free tier, Google
+may use submitted prompts and responses to improve its products, and human reviewers may
+process them; do not submit sensitive, confidential, or personal information. The API
+excludes donor-level rows, suppresses aggregate groups below five, scopes hospital request
+metrics to the authenticated hospital, and does not persist chat messages. Known
+donor/hospital names, email addresses, and phone numbers are rejected before the provider
+call, but users must also avoid entering other personal, account, or medical information.
+Google's Gemini API terms require paid service when making API clients available to users
+in the EEA, Switzerland, or UK. See Google's [Gemini API pricing](https://ai.google.dev/gemini-api/docs/pricing)
+and [Additional Terms](https://ai.google.dev/gemini-api/terms). The assistant is not a
 clinical tool and must not be used for individual eligibility or transfusion decisions.
 
 ## Connect the deployed origins

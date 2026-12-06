@@ -302,8 +302,12 @@ const fr = {
     subtitle: "Statistiques agrégées",
     open: "Ouvrir l'assistant du registre",
     close: "Fermer l'assistant du registre",
-    privacyNotice:
-      "Votre question et les effectifs agrégés sont envoyés à l'API Gemini payante configurée. N'incluez aucun nom de donneur ou d'hôpital, coordonnées, donnée de compte ou information médicale. L'application n'enregistre pas les conversations.",
+    freeTierPrivacyNotice:
+      "Votre question et les statistiques agrégées sont envoyées à la version gratuite de Gemini de Google. Google peut utiliser le contenu envoyé pour améliorer ses produits, et des réviseurs humains peuvent le traiter. N'incluez aucun nom, coordonnées, donnée de compte, information sensible ou médicale. L'application n'enregistre pas les conversations.",
+    paidTierPrivacyNotice:
+      "Votre question et les statistiques agrégées sont envoyées au service Gemini payant de Google. Google indique que le contenu du service payant n'est pas utilisé pour améliorer ses produits. N'incluez aucun nom, coordonnées, donnée de compte, information sensible ou médicale. L'application n'enregistre pas les conversations.",
+    genericPrivacyNotice:
+      "Si le service est activé, votre question et les statistiques agrégées sont envoyées à Gemini de Google. N'incluez aucun nom, coordonnées, donnée de compte, information sensible ou médicale. L'application n'enregistre pas les conversations.",
     checking: "Vérification de la disponibilité de l'assistant…",
     unavailable: "L'assistant n'est pas configuré. Contactez votre administrateur.",
     statusFailed: "Impossible de vérifier la disponibilité de l'assistant.",

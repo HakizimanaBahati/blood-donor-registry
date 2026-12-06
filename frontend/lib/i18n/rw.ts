@@ -299,8 +299,12 @@ const rw = {
     subtitle: "Imibare rusange",
     open: "Fungura umufasha wa rejisitiri",
     close: "Funga umufasha wa rejisitiri",
-    privacyNotice:
-      "Ikibazo cyawe n'imibare rusange byoherezwa kuri Gemini yishyuwe yashyizweho. Ntushyiremo amazina y'abateranku cyangwa ibitaro, amakuru yo kubavugisha, amakuru ya konti, cyangwa amakuru y'ubuzima. Iyi porogaramu ntibika ibiganiro.",
+    freeTierPrivacyNotice:
+      "Ikibazo cyawe n'imibare rusange byoherezwa kuri Gemini ya Google itishyurwa. Google ishobora gukoresha ibyo wohereje mu kunoza serivisi zayo, kandi abakozi bashinzwe gusuzuma bashobora kubibona. Ntushyiremo amazina, amakuru yo kubavugisha, amakuru ya konti, amakuru y'ibanga cyangwa y'ubuzima. Iyi porogaramu ntibika ibiganiro.",
+    paidTierPrivacyNotice:
+      "Ikibazo cyawe n'imibare rusange byoherezwa kuri Gemini ya Google yishyuwe. Google ivuga ko amakuru yo kuri serivisi yishyuwe adakoreshwa mu kunoza serivisi zayo. Ntushyiremo amazina, amakuru yo kubavugisha, amakuru ya konti, amakuru y'ibanga cyangwa y'ubuzima. Iyi porogaramu ntibika ibiganiro.",
+    genericPrivacyNotice:
+      "Iyo ifunguye, ikibazo cyawe n'imibare rusange byoherezwa kuri Gemini ya Google. Ntushyiremo amazina, amakuru yo kubavugisha, amakuru ya konti, amakuru y'ibanga cyangwa y'ubuzima. Iyi porogaramu ntibika ibiganiro.",
     checking: "Turi kugenzura niba umufasha aboneka…",
     unavailable: "Umufasha ntiyashyizweho. Vugana n'umuyobozi.",
     statusFailed: "Ntibishoboka kugenzura niba umufasha aboneka.",

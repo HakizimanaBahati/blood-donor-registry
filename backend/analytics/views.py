@@ -9,6 +9,7 @@ from rest_framework.views import APIView
 from analytics.ai_assistant import (
     GeminiUnavailable,
     assistant_is_configured,
+    assistant_service_tier,
     build_aggregate_context,
     generate_reply,
 )
@@ -31,7 +32,12 @@ class AnalyticsAssistantView(APIView):
     throttle_scope = "ai_assistant"
 
     def get(self, request):
-        return Response({"available": assistant_is_configured()})
+        return Response(
+            {
+                "available": assistant_is_configured(),
+                "service_tier": assistant_service_tier(),
+            }
+        )
 
     def post(self, request):
         if not assistant_is_configured():

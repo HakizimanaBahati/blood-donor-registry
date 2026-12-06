@@ -49,7 +49,7 @@ See [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) for the ERD and request seque
 | Layer | Technologies |
 |---|---|
 | Database | Supabase PostgreSQL, SQL migrations, RLS, seed data |
-| API | Python 3.14, Django 6.1.3, DRF 3.18.3, PyJWT, psycopg 3, optional paid Gemini API |
+| API | Python 3.14, Django 6.1.3, DRF 3.18.3, PyJWT, psycopg 3, optional Gemini Developer API |
 | Frontend | Next.js 16.4.6, React 19.3.1, TypeScript 5.9.3, Tailwind 4.3.5 |
 | Charts / icons | Recharts 3.11.0, lucide-react 1.75.0 |
 | Tests | Django `TestCase`, Vitest 5.1.0, Testing Library, SQL assertions |
@@ -181,21 +181,23 @@ Hospital users receive registry-wide donor aggregates and only their own request
 aggregates. The assistant does not provide medical advice or individual donor eligibility
 decisions.
 
-The assistant is disabled unless the backend has both a Gemini API key and an explicit
-paid-service acknowledgement. Configure these only in the backend deployment's secret
-environment (for example Render), never in Vercel or a `NEXT_PUBLIC_*` variable:
+The assistant is disabled unless the backend has a Gemini API key and an explicit service
+tier acknowledgement. For the free tier, configure these only in the backend deployment's
+secret environment (for example Render), never in Vercel or a `NEXT_PUBLIC_*` variable:
 
 ```text
 GEMINI_API_KEY=<server-side Gemini API key>
-GEMINI_PAID_SERVICE=true
+GEMINI_FREE_TIER_ENABLED=true
 GEMINI_MODEL=gemini-3.5-flash-lite
 AI_ASSISTANT_RATE_LIMIT=10/minute
 ```
 
-Before setting `GEMINI_PAID_SERVICE=true`, confirm that the Gemini API project is on a paid
-plan. The app sends each question and the applicable aggregate counts to Google's Gemini
-API. It does not store chat history; users must not submit donor/hospital names, contact
-details, account data, or medical information. See
+Use the free tier only for an app not offered to users in the EEA, Switzerland, or UK.
+Google may use free-tier prompts and responses to improve its products, and human reviewers
+may process them. The app sends each question and applicable aggregate counts to Gemini;
+it does not store chat history. Users must not submit names, contact details, account data,
+sensitive information, or medical information. For unrestricted international access, use
+a paid-tier project and set `GEMINI_PAID_SERVICE=true` instead. See
 [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md#gemini-assistant) for production configuration.
 
 ## Verification
@@ -271,7 +273,8 @@ Full request/response schemas and error envelopes are in
 - All seed identities and contact numbers are clearly marked `[TEST]` and fictional.
 - No real Supabase credentials were supplied or invented during this build.
 - Gemini credentials stay on the backend; the assistant sends only a question plus
-  privacy-filtered aggregate counts to a paid Gemini API and keeps no chat history.
+  privacy-filtered aggregate counts and keeps no chat history. Free-tier data handling is
+  disclosed in the assistant and must follow Google's regional terms.
 - CORS allows only configured frontend origins; authentication uses bearer tokens, not cookies.
 - API errors use a uniform envelope and never leak stack traces or database details.
 

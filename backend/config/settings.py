@@ -213,6 +213,7 @@ REST_FRAMEWORK = {
 
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
 GEMINI_PAID_SERVICE = env_bool("GEMINI_PAID_SERVICE", False)
+GEMINI_FREE_TIER_ENABLED = env_bool("GEMINI_FREE_TIER_ENABLED", False)
 GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip()
 
 # ── CORS: only the configured frontend origin(s) ──────────────────────────────

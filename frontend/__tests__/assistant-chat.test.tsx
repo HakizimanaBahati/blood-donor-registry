@@ -19,7 +19,7 @@ describe("AssistantChat", () => {
   });
 
   it("sends a prompt and renders the ephemeral assistant reply", async () => {
-    mocks.getAssistantStatus.mockResolvedValue({ available: true });
+    mocks.getAssistantStatus.mockResolvedValue({ available: true, service_tier: "free" });
     mocks.sendAssistantMessage.mockResolvedValue({ reply: "There are 20 donors." });
 
     render(
@@ -29,6 +29,8 @@ describe("AssistantChat", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Open registry assistant" }));
+    expect(await screen.findByText(/Google may use submitted content to improve its products/))
+      .toBeInTheDocument();
     fireEvent.change(await screen.findByLabelText("Ask the registry assistant"), {
       target: { value: "Summarize registry trends." },
     });
@@ -40,7 +42,7 @@ describe("AssistantChat", () => {
   });
 
   it("does not offer chat when the backend assistant is not configured", async () => {
-    mocks.getAssistantStatus.mockResolvedValue({ available: false });
+    mocks.getAssistantStatus.mockResolvedValue({ available: false, service_tier: null });
 
     render(
       <I18nProvider>

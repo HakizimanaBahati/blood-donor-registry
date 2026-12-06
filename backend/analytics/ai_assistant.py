@@ -38,10 +38,18 @@ class GeminiUnavailable(Exception):
     """Gemini is unconfigured or did not return a usable response."""
 
 
+def assistant_service_tier() -> str | None:
+    free_enabled = settings.GEMINI_FREE_TIER_ENABLED
+    paid_enabled = settings.GEMINI_PAID_SERVICE
+    if free_enabled == paid_enabled:
+        return None
+    return "free" if free_enabled else "paid"
+
+
 def assistant_is_configured() -> bool:
     model = settings.GEMINI_MODEL
     valid_model = bool(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.-]{0,99}", model))
-    return bool(settings.GEMINI_API_KEY and settings.GEMINI_PAID_SERVICE and valid_model)
+    return bool(settings.GEMINI_API_KEY and assistant_service_tier() and valid_model)
 
 
 def contains_personal_identifier(message: str) -> bool:

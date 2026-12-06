@@ -42,6 +42,7 @@ class AggregateSuppressionTests(SimpleTestCase):
 @override_settings(
     GEMINI_API_KEY="test-gemini-key",
     GEMINI_PAID_SERVICE=True,
+    GEMINI_FREE_TIER_ENABLED=False,
     GEMINI_MODEL="gemini-test",
 )
 class AnalyticsAssistantAPITests(APITestCase):
@@ -50,13 +51,73 @@ class AnalyticsAssistantAPITests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
 
     def test_status_reports_unconfigured_without_calling_gemini(self):
-        with override_settings(GEMINI_API_KEY="", GEMINI_PAID_SERVICE=False):
+        with override_settings(
+            GEMINI_API_KEY="",
+            GEMINI_PAID_SERVICE=False,
+            GEMINI_FREE_TIER_ENABLED=False,
+        ):
             response = self.client.get(
                 reverse("analytics-assistant"), **auth_headers(ADMIN_ID)
             )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data, {"available": False})
+        self.assertEqual(
+            response.data,
+            {"available": False, "service_tier": None},
+        )
+
+    def test_free_tier_is_explicit_and_reported_to_the_client(self):
+        with override_settings(
+            GEMINI_PAID_SERVICE=False,
+            GEMINI_FREE_TIER_ENABLED=True,
+        ):
+            response = self.client.get(
+                reverse("analytics-assistant"), **auth_headers(ADMIN_ID)
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.data,
+            {"available": True, "service_tier": "free"},
+        )
+
+    def test_conflicting_tier_flags_disable_the_assistant(self):
+        with override_settings(
+            GEMINI_PAID_SERVICE=True,
+            GEMINI_FREE_TIER_ENABLED=True,
+        ):
+            response = self.client.get(
+                reverse("analytics-assistant"), **auth_headers(ADMIN_ID)
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.data,
+            {"available": False, "service_tier": None},
+        )
+
+    def test_free_tier_can_generate_a_reply_when_explicitly_enabled(self):
+        response_body = json.dumps(GEMINI_RESPONSE).encode("utf-8")
+        with override_settings(
+            GEMINI_PAID_SERVICE=False,
+            GEMINI_FREE_TIER_ENABLED=True,
+        ), patch(
+            "analytics.ai_assistant.urlopen",
+            return_value=BytesIO(response_body),
+        ) as gemini_request:
+            response = self.client.post(
+                reverse("analytics-assistant"),
+                {"message": "Summarize aggregate registry trends."},
+                format="json",
+                **auth_headers(ADMIN_ID),
+            )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(
+            response.data,
+            {"reply": "The aggregate data shows a balanced distribution."},
+        )
+        gemini_request.assert_called_once()
 
     def test_chat_sends_aggregate_context_without_record_identifiers(self):
         donor = create_donor(
@@ -116,8 +177,11 @@ class AnalyticsAssistantAPITests(APITestCase):
                 self.assertNotIn(donor.name, str(response.data))
                 gemini_request.assert_not_called()
 
-    def test_unpaid_gemini_configuration_is_not_used_for_registry_data(self):
-        with override_settings(GEMINI_PAID_SERVICE=False):
+    def test_unacknowledged_free_tier_is_not_used_for_registry_data(self):
+        with override_settings(
+            GEMINI_PAID_SERVICE=False,
+            GEMINI_FREE_TIER_ENABLED=False,
+        ):
             with patch("analytics.ai_assistant.urlopen") as gemini_request:
                 response = self.client.post(
                     reverse("analytics-assistant"),

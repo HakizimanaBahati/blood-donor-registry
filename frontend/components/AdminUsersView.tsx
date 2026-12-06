@@ -333,7 +333,15 @@ export function AdminUsersView() {
   }
 
   function applyFilters(next: Partial<Filters>): void {
-    setFilters((current) => ({ ...current, ...next, page: next.page ?? 1 }));
+    setFilters((current) => {
+      const status = next.status ?? current.status;
+      return {
+        ...current,
+        ...next,
+        role: status === "pending" ? "" : (next.role ?? current.role),
+        page: next.page ?? 1,
+      };
+    });
   }
 
   return (
@@ -495,6 +503,7 @@ export function AdminUsersView() {
             <select
               value={filters.role}
               onChange={(event) => applyFilters({ role: event.target.value as Filters["role"] })}
+              disabled={filters.status === "pending"}
               className="mt-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
             >
               <option value="">{t("adminUsers.allRoles")}</option>

@@ -297,8 +297,12 @@ const en = {
     subtitle: "Aggregate insights",
     open: "Open registry assistant",
     close: "Close registry assistant",
-    privacyNotice:
-      "Your question and aggregate counts are sent to the configured paid Gemini API. Do not enter donor or hospital names, contact details, account data, or medical information. Chats are not saved by this app.",
+    freeTierPrivacyNotice:
+      "Your question and aggregate counts are sent to Google's Gemini free tier. Google may use submitted content to improve its products, and human reviewers may process it. Do not enter names, contact details, account data, sensitive or medical information. This app does not save chats.",
+    paidTierPrivacyNotice:
+      "Your question and aggregate counts are sent to Google's paid Gemini service. Google says paid-tier content is not used to improve its products. Do not enter names, contact details, account data, sensitive or medical information. This app does not save chats.",
+    genericPrivacyNotice:
+      "If enabled, your question and aggregate counts are sent to Google's Gemini service. Do not enter names, contact details, account data, sensitive or medical information. This app does not save chats.",
     checking: "Checking assistant availability…",
     unavailable: "The assistant is not configured. Contact your administrator.",
     statusFailed: "Could not check assistant availability.",

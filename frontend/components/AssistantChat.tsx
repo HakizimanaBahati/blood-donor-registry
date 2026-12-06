@@ -5,7 +5,11 @@ import { useEffect, useState, type FormEvent } from "react";
 
 import { useI18n } from "@/components/I18nProvider";
 import { ApiError, isAbortError } from "@/lib/api";
-import { getAssistantStatus, sendAssistantMessage } from "@/services/analytics";
+import {
+  getAssistantStatus,
+  sendAssistantMessage,
+  type AssistantServiceTier,
+} from "@/services/analytics";
 
 interface ChatMessage {
   role: "user" | "assistant";
@@ -18,6 +22,7 @@ export function AssistantChat() {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const [availability, setAvailability] = useState<Availability>("checking");
+  const [serviceTier, setServiceTier] = useState<AssistantServiceTier>(null);
   const [retryCount, setRetryCount] = useState(0);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [message, setMessage] = useState("");
@@ -30,7 +35,10 @@ export function AssistantChat() {
     const controller = new AbortController();
     setAvailability("checking");
     getAssistantStatus(controller.signal)
-      .then(({ available }) => setAvailability(available ? "ready" : "unavailable"))
+      .then(({ available, service_tier }) => {
+        setServiceTier(service_tier);
+        setAvailability(available ? "ready" : "unavailable");
+      })
       .catch((reason: unknown) => {
         if (!isAbortError(reason)) setAvailability("error");
       });
@@ -91,7 +99,13 @@ export function AssistantChat() {
           </header>
 
           <p className="border-b border-amber-100 bg-amber-50 px-4 py-3 text-xs leading-relaxed text-amber-900">
-            {t("assistant.privacyNotice")}
+            {t(
+              serviceTier === "free"
+                ? "assistant.freeTierPrivacyNotice"
+                : serviceTier === "paid"
+                  ? "assistant.paidTierPrivacyNotice"
+                  : "assistant.genericPrivacyNotice",
+            )}
           </p>
 
           {availability === "checking" ? (

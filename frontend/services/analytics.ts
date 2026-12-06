@@ -9,8 +9,15 @@ export function getDashboardSummary(signal?: AbortSignal): Promise<DashboardSumm
   return apiRequest<DashboardSummary>("/api/analytics/summary/", { signal });
 }
 
-export function getAssistantStatus(signal?: AbortSignal): Promise<{ available: boolean }> {
-  return apiRequest<{ available: boolean }>("/api/analytics/assistant/", { signal });
+export type AssistantServiceTier = "free" | "paid" | null;
+
+export function getAssistantStatus(
+  signal?: AbortSignal,
+): Promise<{ available: boolean; service_tier: AssistantServiceTier }> {
+  return apiRequest<{ available: boolean; service_tier: AssistantServiceTier }>(
+    "/api/analytics/assistant/",
+    { signal },
+  );
 }
 
 export function sendAssistantMessage(

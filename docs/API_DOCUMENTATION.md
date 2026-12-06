@@ -192,12 +192,17 @@ Example response for the first endpoint:
 The assistant is authenticated and rate-limited (default `10/minute`). Its POST body is
 `{"message":"Summarize the aggregate donor counts."}` with a maximum message length of 500
 characters. The response is `{"reply":"..."}`. It sends the question and aggregate counts
-to the configured paid Gemini API; the backend does not send donor rows or chat history.
+to the configured Gemini API; the backend does not send donor rows or chat history.
 Groups with fewer than five records are suppressed, and a hospital account receives only
 its own request aggregates. Known donor/hospital names, email addresses, and phone numbers
-are rejected before the provider call. Do not include personal, account, or medical
-information. The assistant is disabled unless both `GEMINI_API_KEY` and
-`GEMINI_PAID_SERVICE=true` are configured. It is not a clinical or eligibility decision
+are rejected before the provider call. Do not include personal, account, sensitive, or
+medical information. The assistant is disabled unless `GEMINI_API_KEY` and an explicit
+service tier acknowledgement are configured: `GEMINI_FREE_TIER_ENABLED=true` for a
+consented free-tier project, or `GEMINI_PAID_SERVICE=true` for a paid-tier project. The
+status response includes `service_tier` (`free`, `paid`, or `null`) so the client can show
+the corresponding data-use notice. Free-tier content may be used by Google to improve its
+products and may be human-reviewed; Google requires paid service for API clients offered
+to users in the EEA, Switzerland, or UK. It is not a clinical or eligibility decision
 service.
 
 ## Eligibility rule

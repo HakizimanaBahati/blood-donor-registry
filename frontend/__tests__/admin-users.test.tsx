@@ -99,6 +99,29 @@ describe("admin user management", () => {
     expect(mocks.adminUserAction).not.toHaveBeenCalled();
   });
 
+  it("clears the role filter when showing pending registrations", async () => {
+    renderView();
+
+    const roleFilter = screen.getByLabelText("Role", { exact: true });
+    fireEvent.change(roleFilter, { target: { value: "hospital" } });
+    await waitFor(() =>
+      expect(mocks.listAdminUsers).toHaveBeenLastCalledWith(
+        expect.objectContaining({ role: "hospital" }),
+      ),
+    );
+
+    fireEvent.change(screen.getByLabelText("Status", { exact: true }), {
+      target: { value: "pending" },
+    });
+
+    await waitFor(() =>
+      expect(mocks.listAdminUsers).toHaveBeenLastCalledWith(
+        expect.objectContaining({ status: "pending", role: "" }),
+      ),
+    );
+    expect(roleFilter).toBeDisabled();
+  });
+
   it("queues a notification when resend is clicked", async () => {
     renderView();
 

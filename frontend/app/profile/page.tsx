@@ -9,6 +9,16 @@ import { useI18n } from "@/components/I18nProvider";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { initials } from "@/lib/format";
 import { dashboardPath } from "@/lib/navigation";
+import type { TranslationKey } from "@/lib/i18n";
+import type { AccountStatus } from "@/types";
+
+const STATUS_LABELS: Record<AccountStatus, TranslationKey> = {
+  pending: "accountStatus.pending",
+  approved: "accountStatus.approved",
+  active: "accountStatus.active",
+  rejected: "accountStatus.rejected",
+  suspended: "accountStatus.suspended",
+};
 
 function ProfileContent() {
   const { profile, signOut } = useAuth();
@@ -44,6 +54,14 @@ function ProfileContent() {
             <div className="flex flex-wrap justify-between gap-2 py-3 text-sm">
               <dt className="text-slate-500">{t("profile.role")}</dt>
               <dd className="font-semibold">{roleLabel}</dd>
+            </div>
+            <div className="flex flex-wrap justify-between gap-2 py-3 text-sm">
+              <dt className="text-slate-500">{t("common.status")}</dt>
+              <dd>
+                <span className="inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
+                  {profile.status ? t(STATUS_LABELS[profile.status]) : t("common.notRecorded")}
+                </span>
+              </dd>
             </div>
             <div className="flex flex-wrap justify-between gap-2 py-3 text-sm">
               <dt className="text-slate-500">{t("profile.hospitalId")}</dt>
